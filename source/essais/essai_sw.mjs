@@ -1,4 +1,5 @@
-// Essai du rappel du matin, côté téléphone (sw.js) : faux téléphone, fausse réserve, faux réseau. Rien ne part nulle part.
+// Essai du programme d'arrière-plan du téléphone (sw.js) : le rappel du matin, puis la garde des images et des musiques.
+// Faux téléphone, fausse réserve, faux réseau. Rien ne part nulle part.
 //
 //     python3 source/build.py          (pour fabriquer sw.js)
 //     node source/essais/essai_sw.mjs
@@ -29,14 +30,16 @@ function partie(faites = [], refus = 0, extra = []) {
 
 // ── le faux téléphone ──
 function telephone() {
-  const t = { reserves: {}, ecoutes: {}, notifs: [], fenetres: [], ouvertes: [], sage: null, sagePanne: false, sageLent: false, demandes: [] };
+  const t = { reserves: {}, ecoutes: {}, notifs: [], fenetres: [], ouvertes: [], sage: null, sagePanne: false, sageLent: false, demandes: [], reseau: {}, horsLigne: false };
   const reserve = (nom) => {
     const r = t.reserves[nom] || (t.reserves[nom] = {});
-    const cle = (u) => new URL(typeof u === 'string' ? u : u.url, PORTEE).href.split('?')[0];
+    const cle = (u) => new URL(typeof u === 'string' ? u : u.url, PORTEE).href;   // comme sur un vrai téléphone, la fin de l'adresse (?h=...) compte
     return {
       match: async (u) => (cle(u) in r ? new Response(r[cle(u)]) : undefined),
       put: async (u, rep) => { r[cle(u)] = await rep.text(); },
       addAll: async (liste) => { liste.forEach(u => { r[cle(u)] = 'x'; }); },
+      keys: async () => Object.keys(r).map(url => ({ url })),
+      delete: async (u) => { const k = cle(u), la = k in r; delete r[k]; return la; },
     };
   };
   const self = {
@@ -60,6 +63,8 @@ function telephone() {
       match: async () => undefined,
     },
     fetch: async (u) => {
+      // une image ou une musique demandée par le jeu : le faux réseau la sert si elle est dans t.reseau
+      if (u && typeof u === 'object') { t.demandes.push(u.url); if (t.horsLigne) throw new TypeError('hors ligne'); const k = u.url.slice(PORTEE.length); return k in t.reseau ? new Response(t.reseau[k]) : new Response('introuvable', { status: 404 }); }
       t.demandes.push(String(u));
       if (t.sagePanne) throw new Error('hors ligne');
       if (t.sageLent) await new Promise(f => setTimeout(f, 5000));
@@ -69,6 +74,8 @@ function telephone() {
   t.contexte = contexte;
   t.range = async (nom, o) => (await contexte.caches.open('qb-notif')).put(nom, new Response(JSON.stringify(o)));
   t.lis = (nom) => { const r = t.reserves['qb-notif'] || {}; const k = PORTEE + nom; return k in r ? JSON.parse(r[k]) : null; };
+  // le jeu demande un fichier : rend ce que le programme répond (ou "laisse" s'il laisse faire le téléphone)
+  t.demande = async (nom, entetes = {}) => { let rep = 'laisse'; t.ecoutes.fetch({ request: { url: PORTEE + nom, method: 'GET', headers: { has: (k) => k in entetes } }, respondWith: (p) => { rep = p; } }); if (rep === 'laisse') return rep; try { const r = await rep; return r && r.status === 200 ? await r.text() : 'refus ' + (r ? r.status : ''); } catch (e) { return 'panne'; } };
   t.signal = async (m) => { let attente = null; await t.ecoutes.push({ data: m === undefined ? null : { json: () => { if (m === 'illisible') throw new Error('illisible'); return m; } }, waitUntil: (p) => { attente = p; } }); await attente; return t.notifs[t.notifs.length - 1]; };
   return t;
 }
@@ -185,6 +192,30 @@ t.ecoutes.install({ waitUntil: (p) => { attente = p; } });
 await attente;
 const version = Object.keys(t.reserves).find(k => /^qb-\d{8}-\d{6}$/.test(k));
 verifie('la copie pour jouer hors connexion contient la petite icône des notifications', !!version && (PORTEE + 'badge.png') in t.reserves[version], Object.keys(t.reserves).join());
+
+console.log('\n9. Les images et les musiques restent sur le téléphone');
+const M = JSON.parse(source.slice(source.indexOf(',M={') + 3, source.indexOf('},F=[') + 1));
+const fichiers = Object.keys(M), image = fichiers.find(k => k.startsWith('img/')), musique = fichiers.find(k => k.startsWith('musique/'));
+verifie('le programme connaît les images et les musiques du jeu, chacune avec son empreinte', fichiers.length >= 30 && !!image && !!musique && fichiers.every(k => /^[0-9a-f]{10}$/.test(M[k])), fichiers.length + ' fichiers');
+t = demarre();
+const adr = (k) => k + '?h=' + M[k], garde = () => Object.keys(t.reserves['qb-medias'] || {}).map(k => k.slice(PORTEE.length));
+t.reseau[adr(image)] = 'IMAGE'; t.reseau[adr(musique)] = 'MUSIQUE'; t.reseau['index.html'] = 'PAGE'; t.reseau[image + '?h=0000000000'] = 'VIEILLE';
+let r1 = await t.demande(adr(image)), n1 = t.demandes.length;
+let r2 = await t.demande(adr(image));
+verifie('une image est prise sur le réseau la première fois, puis sur le téléphone', r1 === 'IMAGE' && r2 === 'IMAGE' && n1 === 1 && t.demandes.length === 1 && garde().join() === adr(image), t.demandes.length + ' demandes, gardé : ' + garde().join());
+r1 = await t.demande(adr(musique)); t.horsLigne = true; r2 = await t.demande(adr(musique));
+verifie('une musique déjà reçue se joue hors connexion', r1 === 'MUSIQUE' && r2 === 'MUSIQUE', r1 + ' / ' + r2);
+const autre = fichiers.find(k => k.startsWith('img/') && k !== image);
+verifie('hors connexion, une image jamais reçue manque : le jeu dessinera la sienne', await t.demande(adr(autre)) === 'panne');
+t.horsLigne = false;
+r1 = await t.demande(image + '?h=0000000000');
+verifie('une adresse dont l\'empreinte n\'est plus la bonne n\'entre pas dans la réserve', r1 === 'VIEILLE' && garde().length === 2, garde().join());
+verifie('une lecture par morceaux est laissée au téléphone', await t.demande(adr(musique), { range: 'bytes=0-' }) === 'laisse');
+r1 = await t.demande('index.html'); n1 = t.demandes.length; r2 = await t.demande('index.html');
+verifie('la page du jeu, elle, est toujours redemandée au réseau', r1 === 'PAGE' && r2 === 'PAGE' && t.demandes.length === n1 + 1);
+t.reserves['qb-medias'][PORTEE + image + '?h=0000000000'] = 'VIEILLE'; t.reserves['qb-medias'][PORTEE + 'img/disparue.png?h=1111111111'] = 'X'; t.reserves['qb-ancienne-version'] = { x: 'y' };
+attente = null; t.ecoutes.activate({ waitUntil: (p) => { attente = p; } }); await attente;
+verifie('à la mise à jour du jeu, les images et musiques à jour sont gardées, les anciennes effacées', garde().sort().join() === [adr(image), adr(musique)].sort().join() && !('qb-ancienne-version' in t.reserves), garde().join());
 
 console.log('\nRÉSULTAT : ' + ok + ' réussies, ' + ko + ' échecs');
 process.exit(ko ? 1 : 0);

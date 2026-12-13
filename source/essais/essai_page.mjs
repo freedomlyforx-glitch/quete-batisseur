@@ -32,7 +32,7 @@ const pause = (ms) => new Promise(f => setTimeout(f, ms));
 
 // ── le jeu, servi en local sous la même fin d'adresse qu'en ligne ──
 let sage = null;   // quand il est posé, il remplace sage.json (comme si la conversation avait mis le jeu à jour)
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
+const TYPES = { '.mp3': 'audio/mpeg', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 const serveur = http.createServer(async (req, rep) => {
   const u = new URL(req.url, 'http://localhost');
   if (!u.pathname.startsWith('/quete-batisseur/')) { rep.writeHead(404).end(); return; }

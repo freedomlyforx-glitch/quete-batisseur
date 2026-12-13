@@ -636,8 +636,10 @@ function bakeDungeon(m){const{w:W,h:H,g,th,i}=m,at=(x,y)=>(g[y]&&g[y][x])||0,wal
       if(d.k==="wall"){wallDeco(c,i,X,Y,d.v);if(i===1&&d.v!==1){c.globalAlpha=.14;tri(c,X+3,Y+32,X+13,Y+32,X+22,Y+62,"#ffb070");tri(c,X+3,Y+32,X-4,Y+62,X+22,Y+62,"#ffb070");c.globalAlpha=1}}
       else{c.fillStyle="#3a2a20";c.fillRect(X+7,Y+7,2,6);c.fillStyle="#6a4a30";c.fillRect(X+6,Y+6,4,2)}}})}
 
-/* ================= Son (petit synthé maison, mélodies originales) ================= */
-const AU={ctx:null,on:true,cur:null,want:"titre",step:0,next:0};
+/* ================= Son : musiques enregistrées (musique/*.mp3) et, en secours, petit synthé maison ================= */
+// Images et musiques du jeu, avec l'empreinte de chaque fichier : la liste est écrite par source/build.py.
+const MEDIA={"img/chauves.png":"54adc40f85","img/chevalier.png":"b016267ccb","img/corbeau.png":"f43e2d9142","img/crapaud.png":"e1e769bf23","img/dragon.png":"8cc916044e","img/enigme-bleue.png":"90c722a25e","img/enigme-rose.png":"07182c821a","img/enigme-verte.png":"dab070cdd0","img/enigme-violette.png":"4b25cdbb36","img/enigme.png":"c298b2d6d8","img/fond-0.png":"43d5e0e853","img/fond-1.png":"4ae73b5418","img/fond-2.png":"122e5f9260","img/fond-3.png":"7b6784497e","img/gargouille.png":"458bbcf9ed","img/gobelin.png":"e53c1393d4","img/golem.png":"e1a6378bb7","img/heros-attaque.png":"b41d38f048","img/heros.png":"a3cdc8cb09","img/hydre.png":"01afaef8e9","img/loup.png":"74af53cc0d","img/nuee.png":"563222af72","img/roi.png":"6e490dd66c","img/sorciere.png":"2718ec47d8","img/spectre.png":"271d976d58","img/troll-2.png":"b8dc7e7940","img/troll.png":"28639ce729","musique/combat.mp3":"d5f3df08e6","musique/donjon.mp3":"ed2abcf533","musique/gardien.mp3":"d1036e72b2","musique/monde.mp3":"148490e68b","musique/titre.mp3":"2bc767c7c4"},murl=p=>MEDIA[p]?p+"?h="+MEDIA[p]:p;
+const AU={ctx:null,on:true,cur:null,want:"titre",step:0,next:0,ms:null,pos:{}};
 try{AU.on=localStorage.getItem("qb_son")!=="0"}catch(e){}
 const midi=n=>440*Math.pow(2,(n-69)/12),NIX={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
 const mel=s=>s.trim().split(/\s+/).map(t=>{const m=/^([A-G])(#?)(\d)$/.exec(t);return m?12*(+m[3]+1)+NIX[m[1]]+(m[2]?1:0):0});
@@ -652,13 +654,45 @@ function audioInit(){
   if(AU.ctx){if(AU.ctx.state!=="running"){try{const p=AU.ctx.resume();p&&p.catch&&p.catch(()=>{})}catch(e){}}return}
   try{AU.ctx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}
   const c=AU.ctx;AU.master=c.createGain();AU.master.gain.value=AU.on?.5:0;AU.master.connect(c.destination);
-  AU.mus=c.createGain();AU.mus.gain.value=.5;AU.mus.connect(AU.master);AU.fx=c.createGain();AU.fx.gain.value=.9;AU.fx.connect(AU.master);
+  AU.mus=c.createGain();AU.mus.gain.value=.5;AU.mus.connect(AU.master);AU.fx=c.createGain();AU.fx.gain.value=2.2;AU.fx.connect(AU.master);
   const b=c.createBuffer(1,(c.sampleRate*.4)|0,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;AU.noise=b;
   setInterval(tick,35);music(AU.want,true)}
 function tone(f,t,dur,type,vol,dest,to){const c=AU.ctx,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+dur);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(dest||AU.fx);o.start(t);o.stop(t+dur+.05)}
 function noiz(t,dur,vol,freq,dest){const c=AU.ctx,s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=AU.noise;f.type="bandpass";f.frequency.value=freq;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(f);f.connect(g);g.connect(dest||AU.fx);s.start(t);s.stop(t+dur+.02)}
-function music(name,force){AU.want=name;if(!AU.ctx)return;if(AU.cur===name&&!force)return;AU.cur=name;AU.step=0;AU.next=AU.ctx.currentTime+.08}
-function tick(){if(!AU.ctx||!AU.cur||!AU.on||AU.ctx.state!=="running")return;const tr=TR[AU.cur];if(!tr)return;const sd=60/tr.bpm/4,c=AU.ctx;if(AU.next<c.currentTime-.4)AU.next=c.currentTime+.05;
+function music(name,force){AU.want=name;if(!AU.ctx)return;if(AU.cur===name&&!force)return;AU.cur=name;AU.step=0;AU.next=AU.ctx.currentTime+.08;
+  musStop(name?.3:.45);const m=name&&musLoad(name);if(m&&m.st===2)musJoue()}
+/* ---------- musiques enregistrées ----------
+   Chaque piste du jeu a son fichier : il est lu en entier puis joué par le même moteur que les bruitages (le téléphone
+   en mode silencieux reste donc silencieux). Tant que le fichier charge, on attend quelques secondes en silence ;
+   s'il tarde trop ou s'il est introuvable (hors connexion, par exemple), le petit synthé joue son air à la place. */
+// piste -> [fichier, volume, reprend là où elle s'était arrêtée, délai avant de partir (le temps du bruitage de rencontre)]
+const MUS={titre:["titre",.35,1,.03],monde:["monde",.37,1,.03],donjon:["donjon",.36,1,.03],combat:["combat",.45,0,.34],boss:["gardien",.48,0,.34]},MB={};
+function musLoad(n){const d=MUS[n],k=d&&"musique/"+d[0]+".mp3";if(!d||!MEDIA[k]||!AU.ctx||!AU.on)return null;
+  const m=MB[n]||(MB[n]={st:0,t:0});m.u=Date.now();if(m.st===1||m.st===2||(m.st===3&&Date.now()-m.t<60000))return m;
+  m.st=1;m.t=Date.now();const ac=window.AbortController?new AbortController():null,to=setTimeout(()=>{try{ac&&ac.abort()}catch(e){}},90000);
+  fetch(murl(k),ac?{signal:ac.signal}:{}).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})
+    .then(ab=>new Promise((ok,ko)=>{try{const p=AU.ctx.decodeAudioData(ab,ok,ko);p&&p.catch&&p.catch(ko)}catch(e){ko(e)}}))
+    .then(b=>{clearTimeout(to);m.fin=musFondu(b);m.buf=b;m.st=2;musTri(n);if(AU.cur===n&&!AU.ms)musJoue()})
+    .catch(()=>{clearTimeout(to);m.buf=null;m.st=3;m.t=Date.now()});
+  return m}
+// Prépare une musique pour tourner en boucle : on saute le silence de la fin (elle rend la durée utile, en secondes),
+// et on adoucit le début et la fin pour que la reprise ne claque pas.
+function musFondu(b){const sr=b.sampleRate,N=b.length;let n=N;try{const ch=[];for(let c=0;c<b.numberOfChannels;c++)ch.push(b.getChannelData(c));
+  const bas=Math.max(0,N-Math.round(sr*6));let k=N-1;for(;k>bas;k-=8){let v=0;for(const d of ch){const x=d[k];v=Math.max(v,x<0?-x:x)}if(v>.004)break}
+  n=Math.min(N,k+Math.round(sr*.45));const a=Math.min(n>>2,(sr*.015)|0),z=Math.min(n>>2,(sr*.7)|0);
+  for(const d of ch){for(let i=0;i<a;i++)d[i]*=i/a;for(let i=0;i<z;i++)d[n-1-i]*=i/z;for(let i=n;i<N;i++)d[i]=0}}catch(e){n=N}return n/sr}
+// une musique décodée pèse lourd en mémoire : on n'en garde que trois, les dernières écoutées
+function musTri(garde){const pretes=Object.keys(MB).filter(k=>MB[k].st===2),l=pretes.filter(k=>k!==garde&&k!==AU.cur&&!(AU.ms&&AU.ms.n===k)).sort((a,b)=>MB[a].u-MB[b].u);
+  let n=pretes.length;while(n>3&&l.length){const k=l.shift();MB[k].buf=null;MB[k].st=0;n--}}
+function musJoue(){const n=AU.cur,d=MUS[n],m=MB[n];if(!d||!m||m.st!==2||!AU.ctx||!AU.on)return;musStop(.2);
+  const c=AU.ctx,t=c.currentTime+d[3],s=c.createBufferSource(),g=c.createGain(),D=Math.min(m.buf.duration,m.fin||m.buf.duration);let o=d[2]?AU.pos[n]||0:0;if(!(o>0&&o<D-4))o=0;const fi=o?.5:.12;
+  s.buffer=m.buf;s.loop=true;if(D<m.buf.duration-.02){s.loopStart=0;s.loopEnd=D}g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(d[1],t+fi);s.connect(g);g.connect(AU.master);
+  try{s.start(t,o)}catch(e){return}m.u=Date.now();AU.ms={n,s,g,t0:t,o,D,v:d[1],fi}}
+function musStop(f){const x=AU.ms;if(!x)return;AU.ms=null;const t=AU.ctx.currentTime,k=Math.max(0,t-x.t0);
+  if(MUS[x.n][2])AU.pos[x.n]=(x.o+k)%x.D;
+  try{x.g.gain.cancelScheduledValues(t);x.g.gain.setValueAtTime(Math.max(.0001,x.v*Math.min(1,k/x.fi)),t);x.g.gain.linearRampToValueAtTime(.0001,t+f);x.s.stop(t+f+.05)}catch(e){try{x.s.stop()}catch(e2){}}
+  setTimeout(()=>{try{x.s.disconnect();x.g.disconnect()}catch(e){}},f*1000+400)}
+function tick(){if(!AU.ctx||!AU.cur||!AU.on||AU.ctx.state!=="running")return;{const f=MB[AU.cur];if(AU.ms||(f&&f.st===1&&Date.now()-f.t<5000))return}const tr=TR[AU.cur];if(!tr)return;const sd=60/tr.bpm/4,c=AU.ctx;if(AU.next<c.currentTime-.4)AU.next=c.currentTime+.05;
   while(AU.next<c.currentTime+.14){const t=AU.next,st=AU.step,bar=Math.floor(st/16)%tr.prog.length,s=st%16,[root,q]=tr.prog[bar],iv=QUAL[q];
     try{
       if(tr.dr){if(s%2===0)tone(midi(root-12+(s%8===6?12:0)),t,sd*1.6,"triangle",.15,AU.mus)}else if(s%8===0)tone(midi(root-12),t,sd*7.4,"sine",.17,AU.mus);
@@ -690,6 +724,23 @@ const hero={x:13,y:29,fx:13,fy:29,px:0,py:0,mv:1,moving:false,dir:0,n:0},cam={x:
 function resize(){const w=app.clientWidth||innerWidth,h=app.clientHeight||innerHeight;{const mn=Math.min(w,h);Z=mn<=520?2:mn<=980?3:4};VW=Math.ceil(w/Z);VH=Math.ceil(h/Z);
   for(const c of[cv,lt]){c.width=VW;c.height=VH;c.style.width=VW*Z+"px";c.style.height=VH*Z+"px"}G.imageSmoothingEnabled=false;if(B)B.bg=null}
 addEventListener("resize",resize);
+
+/* ---------- images des combats (img/*.png) : monstres, héros et décors ----------
+   Tant qu'une image n'est pas arrivée (ou si l'écran est trop petit pour elle), le jeu dessine la sienne, comme avant. */
+const IMG={};
+function imgLoad(n){const k="img/"+n+".png";if(n in IMG||!MEDIA[k])return;IMG[n]=0;const i=new Image();
+  i.onload=()=>{try{IMG[n]=mk(i.naturalWidth,i.naturalHeight,g=>g.drawImage(i,0,0))}catch(e){delete IMG[n]}};i.onerror=()=>{delete IMG[n]};i.src=murl(k)}
+const img=n=>IMG[n]||null;
+// quelle image pour quelle épreuve : les variantes de couleur du jeu ont chacune la leur
+function imgMon(st){const p=st.pal||{},s=st.spr;
+  if(s==="crapaud"&&p.crown)return"roi";if(s==="nuee"&&p.bat)return"chauves";if(s==="troll"&&p.skin)return"troll-2";
+  if(s==="enigme")return({"#ffd24a":"enigme","#ff8ad0":"enigme-rose","#9dff8a":"enigme-verte","#c9a8ff":"enigme-violette"})[p.glow]||"enigme-bleue";
+  return s}
+const VOLE={chauves:1,corbeau:1,nuee:1,spectre:1},SOL=[216,216,206,216];   // ceux qui flottent ; la ligne du sol dans chaque décor
+function fondCombat(i,w,h,fy){const f=img("fond-"+i);if(!f)return battleBg(i,w,h,fy);
+  return mk(w,h,g=>{const fw=f.width,fh=f.height,y0=Math.min(0,fy-18-(SOL[i]||216)),x0=Math.round((w-fw)/2);
+    for(let k=-Math.ceil(Math.max(0,x0)/fw);x0+k*fw<w;k++){const x=x0+k*fw;if(k%2){g.save();g.translate(x+fw,y0);g.scale(-1,1);g.drawImage(f,0,0);g.restore()}else g.drawImage(f,x,y0);
+      if(y0+fh<h){if(k%2){g.save();g.translate(x+fw,0);g.scale(-1,1);g.drawImage(f,0,fh-1,fw,1,0,y0+fh,fw,h-y0-fh);g.restore()}else g.drawImage(f,0,fh-1,fw,1,x,y0+fh,fw,h-y0-fh)}}})}
 
 /* ---------- sauvegarde ---------- */
 function fix(o){const s=Object.assign(def(),o||{});if(!Array.isArray(s.extra))s.extra=[];s.extra=[0,1,2,3].map(k=>Array.isArray(s.extra[k])?s.extra[k]:[]);["coffres","journal","chat"].forEach(k=>{if(!Array.isArray(s[k]))s[k]=[]});if(!s.done||typeof s.done!=="object")s.done={};
@@ -725,7 +776,7 @@ function place(x,y,d){hero.x=hero.fx=x;hero.y=hero.fy=y;hero.mv=1;hero.moving=fa
 function camUp(){const mw=map.w*T,mh=map.h*T;let x=hero.px+8-VW/2,y=hero.py+8-VH*cam.f;cam.x=mw<=VW?(mw-VW)/2:Math.max(0,Math.min(mw-VW,x));cam.y=mh<=VH?(mh-VH)/2:Math.max(0,Math.min(mh-VH,y))}
 function loadMap(fromDj){route=null;held=null;parts=[];
   if(S.map<0){map=world||(world=buildWorld());if(fromDj!=null){const o=OBJ.find(o=>o.k==="dj"&&o.i===fromDj);S.x=o.door[0];S.y=o.door[1]+1}if(map.solid(S.x,S.y)||actorAt(S.x,S.y)){S.x=SPAWN[0];S.y=SPAWN[1]}place(S.x,S.y,0);music("monde")}
-  else{map=buildDungeon(S.map);place(map.spawn[0],map.spawn[1],3);music("donjon")}
+  else{map=buildDungeon(S.map);place(map.spawn[0],map.spawn[1],3);music("donjon");musLoad("combat")}
   camUp()}
 function refreshDungeon(){if(S.map<0||!map||map.kind!=="dj")return;const p=[hero.x,hero.y,hero.dir],seal=map.actors.find(a=>a.kind==="seal");map=buildDungeon(S.map);
   if(seal&&!map.actors.some(a=>a.kind==="seal")){burst(seal.x*T+8,seal.y*T+6,"#ff6ad5",18);burst(seal.x*T+8,seal.y*T+6,"#5fe0e6",18);SFX.open()}if(!map.solid(p[0],p[1])&&!actorAt(p[0],p[1]))place(p[0],p[1],p[2]);else place(map.spawn[0],map.spawn[1],3);camUp()}
@@ -812,7 +863,9 @@ function startBattle(st,actor){const boss=st.type==="b",lack=st.need&&S.refus<st
   bwin(st.nom,boss?"Gardien du donjon":st.type==="e"?"Énigme":"Monstre",st.txt+(lack?"\nIl te faut "+st.need+" refus encaissés. Tu en as "+S.refus+".":""),[[(st.type==="e"?"Résoudre":"Attaquer")+" : je l'ai fait",attack,1,lack],["Fuir : pas encore",flee]]);
   const wt=($("win").getBoundingClientRect().top-app.getBoundingClientRect().top)/Z,fy=Math.round(Math.max(VH*.34,Math.min(VH*.7,wt-20)));
   const um=Math.max(1,Math.min(boss?2.5:2,Math.floor(Math.min(fy*.6,VW*(boss?.58:.5))/48*4)/4)),uh=Math.max(.75,Math.min(1.5,Math.round(um*.62*4)/4));
-  B={st,actor,ph:"in",t0:now,fy,th:S.map,mon:monSprite(st.spr,um,st.pal),h0:heroBattle(uh,false),h1:heroBattle(uh,true),bg:null,mask:null,white:null,dmg:0};uiVis()}
+  const nm=imgMon(st);[nm,"heros","heros-attaque","fond-"+S.map].forEach(imgLoad);
+  const im=img(nm),i0=img("heros"),i1=img("heros-attaque"),beau=!!(im&&i0&&i1&&fy>=Math.max(im.height,i0.height)+4&&VW>=im.width+i0.width-14);
+  B={st,actor,ph:"in",t0:now,fy,th:S.map,beau,vol:beau&&(VOLE[nm]||st.spr==="enigme")?1:0,mon:beau?im:monSprite(st.spr,um,st.pal),h0:beau?i0:heroBattle(uh,false),h1:beau?i1:heroBattle(uh,true),bg:null,mask:null,white:null,dmg:0};uiVis()}
 function attack(){if(!B||(B.ph!=="idle"&&B.ph!=="in"))return;B.ph="atk";B.t0=now;bwin(B.st.nom,null,"Thomas passe à l'action !",[])}
 function flee(){if(!B||(B.ph!=="idle"&&B.ph!=="in"))return;B.ph="flee";B.t0=now;SFX.flee();$("win").hidden=true;setTimeout(()=>endBattle(),RM?60:420)}
 function victory(){const b=B,st=b.st;b.ph="won";S.done[st.id]=true;const xp=XPV[st.type],up=gain(xp,(st.type==="b"?"Gardien vaincu : ":st.type==="e"?"Énigme résolue : ":"Monstre vaincu : ")+st.nom+" · "+st.txt);music(null);SFX.win();
@@ -820,34 +873,36 @@ function victory(){const b=B,st=b.st;b.ph="won";S.done[st.id]=true;const xp=XPV[
   t+=st.type==="b"?"\nLe coffre du donjon est déverrouillé.":!left?"\nLe sceau se brise : le gardien du donjon t'attend.":"\nEncore "+left+" épreuve"+(left>1?"s":"")+" avant le gardien.";
   bwin(st.nom,st.type==="e"?"Résolue":"Vaincu",t,[["Continuer",()=>endBattle(),1]]);if(up)setTimeout(()=>SFX.lvl(),900)}
 function endBattle(){if(!B||B.out)return;B.out=1;fade(()=>{B=null;$("win").hidden=true;mode="map";refreshDungeon();music("donjon")})}
-function drawBattle(t){const b=B,e=t-b.t0,fy=b.fy;if(!b.bg)b.bg=battleBg(b.th,VW,VH,fy);G.drawImage(b.bg,0,0);
-  const mw=b.mon.width,hw=b.h0.width;let mx=Math.round(Math.max(mw/2+2,VW*.3)-mw/2),my=fy+8-mw,hx=Math.round(VW*.8-hw/2),hy=fy+10-hw,hs=b.h0,show=1,sl=0;
+function drawBattle(t){const b=B,e=t-b.t0;if(!b.bg)b.bg=fondCombat(b.th,VW,VH,b.fy);G.drawImage(b.bg,0,0);const fy=b.fy-(b.beau?11:0);
+  const mw=b.mon.width,mh=b.mon.height,hw=b.h0.width,hh=b.h0.height;let mx=Math.round(Math.max(mw/2+2,VW*.3)-mw/2),my=fy+8-mh-(b.vol?7:0),hx=Math.round(VW*.8-hw/2),hy=fy+10-hh,hs=b.h0,show=1,sl=0;
+  if(b.beau&&mx+mw+3>hx)hx=Math.min(VW-hw-2,mx+mw+3);   // écran étroit : le héros se range contre le bord
   if(b.ph==="in"){const k=Math.min(1,e/(RM?1:450)),q=1-(1-k)*(1-k);mx-=Math.round((1-q)*VW*.6);hx+=Math.round((1-q)*VW*.5);if(k>=1){b.ph="idle";b.t0=t}}
-  else if(b.ph==="idle"){if(!RM){my+=Math.round(Math.sin(t/420)*1.5);hy+=Math.round(Math.sin(t/520+1))}}
-  else if(b.ph==="atk"){const dash=Math.round(VW*.24);
+  else if(b.ph==="idle"){if(!RM){my+=Math.round(Math.sin(t/420)*(b.vol?3:1.5));hy+=Math.round(Math.sin(t/520+1))}}
+  else if(b.ph==="atk"){const dash=b.beau?Math.round(Math.max(14,Math.min(VW*.3,hx+hw-b.h1.width-mx-mw*.35))):Math.round(VW*.24);
     if(e<220)hx-=Math.round(dash*e/220);
-    else if(e<440){hx-=dash;hs=b.h1;sl=(e-220)/220;if(!b.hit){b.hit=1;SFX.hit();cv.classList.remove("shake");void cv.offsetWidth;cv.classList.add("shake");b.dmg=b.st.type==="b"?9999:1200+((Math.random()*7800)|0);if(!RM){const f=$("flash");f.style.transition="none";f.style.background="#fff";f.style.opacity=.7;setTimeout(()=>{f.style.transition="opacity .25s";f.style.opacity=0},50)}burst(cam.x+mx+mw/2,cam.y+my+mw/2,"#fff2a8",16)}}
+    else if(e<440){hx-=dash;hs=b.h1;sl=(e-220)/220;if(!b.hit){b.hit=1;SFX.hit();cv.classList.remove("shake");void cv.offsetWidth;cv.classList.add("shake");b.dmg=b.st.type==="b"?9999:1200+((Math.random()*7800)|0);if(!RM){const f=$("flash");f.style.transition="none";f.style.background="#fff";f.style.opacity=.7;setTimeout(()=>{f.style.transition="opacity .25s";f.style.opacity=0},50)}burst(cam.x+mx+mw/2,cam.y+my+mh/2,"#fff2a8",16)}}
     else if(e<900)hx-=Math.round(dash*(1-(e-440)/460));
     if(e>=260&&e<900&&!RM)mx+=Math.round(Math.sin(e/22)*3);
-    if(e>=900){if(!b.mask)b.mask=mk(mw,mw,g=>g.drawImage(b.mon,0,0));const g2=b.mask.getContext("2d");g2.globalCompositeOperation="destination-out";for(let i=0;i<mw*mw*.03;i++)g2.fillRect((Math.random()*mw)|0,(Math.random()*mw)|0,2,2);my-=Math.round((e-900)/140);if(e>=1700){show=0;if(!b.won){b.won=1;victory()}}}}
+    if(e>=900){if(!b.mask)b.mask=mk(mw,mh,g=>g.drawImage(b.mon,0,0));const g2=b.mask.getContext("2d");g2.globalCompositeOperation="destination-out";for(let i=0;i<mw*mh*.03;i++)g2.fillRect((Math.random()*mw)|0,(Math.random()*mh)|0,2,2);my-=Math.round((e-900)/140);if(e>=1700){show=0;if(!b.won){b.won=1;victory()}}}}
   else if(b.ph==="flee")hx+=Math.round(e/400*VW*.5);
   else if(b.ph==="won")show=0;
   disc(G,hx+hw/2,fy+9,hw*.3,"rgba(0,0,0,.35)",3);
   if(show){if(!b.mask)disc(G,mx+mw/2,fy+7,mw*.34,"rgba(0,0,0,.35)",Math.max(3,mw*.06));
-    if(b.mask)G.drawImage(b.mask,mx,my);else if(b.ph==="atk"&&e>=220&&e<330){if(!b.white)b.white=mk(mw,mw,g=>{g.drawImage(b.mon,0,0);g.globalCompositeOperation="source-atop";g.fillStyle="#fff";g.fillRect(0,0,mw,mw)});G.drawImage(b.white,mx,my)}else G.drawImage(b.mon,mx,my)}
-  G.drawImage(hs,hx,hy);
-  if(sl>0&&sl<1){const n=Math.round(mw*.9);for(let i=0;i<n*Math.min(1,sl*2);i++){const k=i/n,x=mx+mw*.85-k*mw*.7,y=my+mw*.1+k*mw*.8,w=Math.max(1,Math.round(Math.sin(k*Math.PI)*4));G.fillStyle=sl<.6?"#ffffff":"#ffe14a";G.fillRect(Math.round(x-w/2),Math.round(y),w,2)}}
-  if(b.ph==="atk"&&b.dmg&&e>=260&&e<1500){const k=(e-260)/1240;num(G,b.dmg,mx+mw/2,Math.round(my+mw*.15-Math.sin(Math.min(1,k*2.4)*Math.PI)*12-k*10),2,b.st.type==="b"?"#ffe14a":"#ffffff")}
+    if(b.mask)G.drawImage(b.mask,mx,my);else if(b.ph==="atk"&&e>=220&&e<330){if(!b.white)b.white=mk(mw,mh,g=>{g.drawImage(b.mon,0,0);g.globalCompositeOperation="source-atop";g.fillStyle="#fff";g.fillRect(0,0,mw,mh)});G.drawImage(b.white,mx,my)}else G.drawImage(b.mon,mx,my)}
+  G.drawImage(hs,hx+hw-hs.width,hy+hh-hs.height);   // la pose d'attaque, plus large, garde les pieds et le dos au même endroit
+  if(sl>0&&sl<1){const n=Math.round(mh*.9);for(let i=0;i<n*Math.min(1,sl*2);i++){const k=i/n,x=mx+mw*.85-k*mw*.7,y=my+mh*.1+k*mh*.8,w=Math.max(1,Math.round(Math.sin(k*Math.PI)*4));G.fillStyle=sl<.6?"#ffffff":"#ffe14a";G.fillRect(Math.round(x-w/2),Math.round(y),w,2)}}
+  if(b.ph==="atk"&&b.dmg&&e>=260&&e<1500){const k=(e-260)/1240;num(G,b.dmg,mx+mw/2,Math.round(my+mh*.15-Math.sin(Math.min(1,k*2.4)*Math.PI)*12-k*10),2,b.st.type==="b"?"#ffe14a":"#ffffff")}
   for(const p of parts){G.globalAlpha=Math.min(1,p.l/p.m*2.2);G.fillStyle=p.c;G.fillRect(Math.round(p.x-cam.x),Math.round(p.y-cam.y),p.sz||1,p.sz||1)}G.globalAlpha=1}
 
 /* ---------- carnet de quêtes et sage ---------- */
 let SM="map",introDue=false;
-function openSheet(kind){if(mode!=="map"&&mode!=="sheet")return;if(mode!=="sheet")SM=mode;mode="sheet";held=null;route=null;$("sheet").hidden=false;$("shT").textContent=kind==="sage"?"Le sage du Val":"Carnet de quêtes";if(kind==="sage")sageSheet();else quests();uiVis()}
+function openSheet(kind){if(mode!=="map"&&mode!=="sheet")return;if(mode!=="sheet")SM=mode;mode="sheet";held=null;route=null;$("sheet").hidden=false;$("shT").textContent=kind==="sage"?"Le sage du Val":"Carnet de quêtes";if(kind==="sage")sageSheet();else quests();music(kind==="sage"?"titre":zik());uiVis()}
 function openSage(){openSheet("sage");pull()}
-$("shX").onclick=()=>{SFX.blip();$("sheet").hidden=true;mode=SM;uiVis()};
+const zik=()=>S.map<0?"monde":"donjon";
+$("shX").onclick=()=>{SFX.blip();$("sheet").hidden=true;mode=SM;music(zik());uiVis()};
 $("bQ").onclick=()=>{audioInit();SFX.blip();openSheet("q")};
 $("bS").onclick=()=>{audioInit();SFX.blip();openSage()};
-$("bM").onclick=()=>{audioInit();AU.on=!AU.on;try{localStorage.setItem("qb_son",AU.on?"1":"0")}catch(e){}if(AU.master)AU.master.gain.value=AU.on?.5:0;ui();toast(AU.on?"Son activé":"Son coupé")};
+$("bM").onclick=()=>{audioInit();AU.on=!AU.on;try{localStorage.setItem("qb_son",AU.on?"1":"0")}catch(e){}if(AU.master)AU.master.gain.value=AU.on?.5:0;if(AU.ctx){if(AU.on)music(AU.cur,true);else musStop(.1)}ui();toast(AU.on?"Son activé":"Son coupé")};
 function quests(){const nd=[0,1,2,3].filter(djDone).length;
   let h=`<p class="chapt"><b>Chapitre 1 · L'entreprise sur les rails</b>Premier client payant hors famille avant le 15 mars 2027. ${joursRestants()} jours restants, ${nd} donjon${nd>1?"s":""} sur 4, ${S.refus} refus sur 20.</p>`;
   DJ.forEach((d,i)=>{h+=`<div class="dj${unlocked(i)?"":" lock"}"><h3>${esc(d.nom)}<span>${esc(d.duree)}</span></h3><ul class="st">${steps(i).map(s=>`<li class="${S.done[s.id]?"ok":""}"><b>${esc(s.nom)}${s.type==="b"?"<em>gardien</em>":""}</b>${esc(s.txt)}</li>`).join("")}</ul></div>`});
@@ -859,7 +914,7 @@ async function copyEtat(){const t=etatTexte(),ok=()=>toast("État copié : colle
 function sageSheet(){const p=prochaine();$("shB").innerHTML=`<div class="chat"><div class="m a">${esc(S.msg||"Te voilà, bâtisseur. Ici, on ne gagne rien en préparant : chaque monstre tombe quand tu agis dans la vraie vie.")}</div>${p?`<div class="m a"><b>Ton action du jour : ${esc(p.nom)}</b>${esc(p.txt)}</div>`:""}</div><p class="chapt" style="margin-top:14px">Le sage vit dans ta conversation Claude. Raconte-lui là-bas ce que tu as fait : il met ton jeu à jour en une minute environ.</p><div class="acts"><button id="bCopy" class="y">Copier mon état</button><a href="https://claude.ai/" target="_blank" rel="noopener">Ouvrir Claude</a></div><p class="sec" style="margin-top:16px">Rappel du matin</p><div id="nf"></div>`;$("bCopy").onclick=()=>{SFX.blip();copyEtat()};nfUI();$("shB").scrollTop=0}
 
 /* ---------- lien avec la conversation Claude : le fichier sage.json du dépôt (voir CLAUDE.md) ---------- */
-const BUILD="20261213-165002";let sageTxt="",sageNew=null;
+const BUILD="20261213-183034";let sageTxt="",sageNew=null;
 const normId=v=>{v=String(v);return/^d\ds\d+$/.test(v)||v[0]==="c"?v:"c"+v};
 async function pull(){
   try{const r=await fetch("sage.json?t="+Date.now(),{cache:"no-store"});if(r.ok){const tx=await r.text();if(tx!==sageTxt){sageTxt=tx;sageNew=JSON.parse(tx)}}}catch(e){}
@@ -962,14 +1017,17 @@ addEventListener("keyup",e=>{const k=KEYS[e.key];if(k&&held&&held[0]===k[0]&&hel
 cv.addEventListener("pointerdown",e=>{if(mode!=="map")return;audioInit();const r=cv.getBoundingClientRect();goTo(Math.floor(((e.clientX-r.left)/Z+cam.x)/T),Math.floor(((e.clientY-r.top)/Z+cam.y)/T))});
 $("bRefus").onclick=()=>{if(mode!=="map")return;audioInit();SFX.blip();say([{who:"Refus encaissé",txt:"Tu viens d'encaisser un vrai \"non\" ? Chaque refus est une victoire : le suivant sera plus facile.",ch:[["Oui, je l'ai encaissé",()=>{S.refus++;SFX.ref();burst(hero.px+8,hero.py+2,"#ffe14a",20);const up=gain(25,"Refus encaissé n°"+S.refus);toast("Refus n°"+S.refus+" · +25 XP"+(up?" · Niveau "+up+" !":""));if(up)setTimeout(()=>SFX.lvl(),400)},1],["Pas encore"]]}])};
 function intro(){if(mode!=="map")return;say([{who:"Le sage du Val",txt:"Te voilà, bâtisseur. Quatre donjons te séparent de ton premier client. Chaque monstre est une action à faire dans la vraie vie : il ne tombe que si tu l'as vraiment faite."},{who:"Le sage du Val",txt:"Commence par la Grotte du Premier Pas, au sud-ouest du village : suis la flèche dorée. Touche la carte ou utilise la croix pour marcher. Et viens me parler quand tu veux."}])}
-$("bStart").onclick=()=>{if(started)return;audioInit();SFX.blip();started=true;fade(()=>{$("title").hidden=true;mode="map";loadMap();ui();banner(S.map<0?"Le Val d'Aix":DJ[S.map].nom,"Chapitre 1 · L'entreprise sur les rails");if(!S.intro){introDue=true;setTimeout(()=>{introDue=false;S.intro=1;saveLocal();intro()},900)}pull()})};
+$("bStart").onclick=()=>{if(started)return;if(!AU.ctx)AU.want=zik();audioInit();SFX.blip();started=true;fade(()=>{$("title").hidden=true;mode="map";loadMap();ui();banner(S.map<0?"Le Val d'Aix":DJ[S.map].nom,"Chapitre 1 · L'entreprise sur les rails");if(!S.intro){introDue=true;setTimeout(()=>{introDue=false;S.intro=1;saveLocal();intro()},900)}pull()})};
+
+$("title").addEventListener("pointerdown",e=>{if(!started&&e.target.id!=="bStart")audioInit()});
 
 /* ---------- boucle ---------- */
 function frame(t){now=t;const dt=Math.min(60,t-(frame.l||t));frame.l=t;
   try{update(dt);if(mode==="title"||!map){drawTitle(G,VW,VH,RM?0:t);L.clearRect(0,0,VW,VH)}else if(B){drawBattle(t);L.clearRect(0,0,VW,VH)}else{drawMap(t);lights(t)}}catch(e){if(!frame.err){frame.err=1;console.error(e)}}
   requestAnimationFrame(frame)}
 resize();$("face").getContext("2d").drawImage(HERO[0][0],0,1);ui();label();uiVis();requestAnimationFrame(frame);pull();notifSync();nfReprise();
-if(location.protocol==="file:"||location.hostname==="localhost")window.__qb={get S(){return S},set S(v){S=fix(v)},enter:i=>{S.map=i;loadMap()},reload:()=>refreshDungeon(),fight:k=>{const a=map.actors.filter(a=>a.kind==="mon")[k];a&&fight(a.st,a)},hero,place,camUp,pull,etatTexte,monSprite,heroBattle,sEnt,sShop,sHut,sTree,sPine,sDead,sPeak,propSpr,chestSpr,HERO,SAGE,MON,get map(){return map},attack,steps,prochaine,notifSync,nfUI,NF,get NP(){return NP},get mode(){return mode}};
+setTimeout(()=>Object.keys(MEDIA).forEach(k=>{if(k.slice(0,4)==="img/")imgLoad(k.slice(4,-4))}),500);
+if(location.protocol==="file:"||location.hostname==="localhost")window.__qb={get S(){return S},set S(v){S=fix(v)},enter:i=>{S.map=i;loadMap()},reload:()=>refreshDungeon(),fight:k=>{const a=map.actors.filter(a=>a.kind==="mon")[k];a&&fight(a.st,a)},hero,place,camUp,pull,etatTexte,monSprite,heroBattle,sEnt,sShop,sHut,sTree,sPine,sDead,sPeak,propSpr,chestSpr,HERO,SAGE,MON,get map(){return map},attack,steps,prochaine,notifSync,nfUI,NF,get NP(){return NP},get mode(){return mode},AU,MB,IMG,MEDIA,imgMon,music,get B(){return B}};
 })();
 </script>
 <script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>

@@ -5,15 +5,23 @@
 À lancer après toute modification du code :  python3 source/build.py
 (Inutile quand on ne change que sage.json.)
 """
-import datetime, json, pathlib, re, subprocess, sys
+import datetime, hashlib, json, pathlib, re, subprocess, sys
 
 src = pathlib.Path(__file__).resolve().parent
 root = src.parent
 build = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d-%H%M%S")
 
+# Images (img/*.png) et musiques (musique/*.mp3) : chacune est inscrite avec l'empreinte de son contenu. Le jeu la
+# demande avec cette empreinte dans l'adresse, et le téléphone la garde tant qu'elle ne change pas : remplacer un
+# fichier suffit, il sera retéléchargé tout seul ; les autres ne le sont pas.
+medias = {d + "/" + f.name: hashlib.sha1(f.read_bytes()).hexdigest()[:10]
+          for d, ext in (("img", "*.png"), ("musique", "*.mp3")) for f in sorted((root / d).glob(ext))}
+liste = json.dumps(medias, separators=(",", ":"), ensure_ascii=False)
+
 page = "".join((src / n).read_text(encoding="utf-8") for n in ("head.html", "art.js", "world.js", "main.js", "tail.html"))
 assert page.count("__BUILD__") == 1, "le repère de version doit apparaître une seule fois"
-page = page.replace("__BUILD__", build)
+assert page.count("__MEDIAS__") == 1, "le repère des images et musiques doit apparaître une seule fois"
+page = page.replace("__BUILD__", build).replace("__MEDIAS__", liste)
 (root / "index.html").write_text(page, encoding="utf-8")
 (root / "version.json").write_text(json.dumps({"build": build}) + "\n", encoding="utf-8")
 
@@ -21,7 +29,8 @@ page = page.replace("__BUILD__", build)
 # et affichage du rappel du matin. Sa source est source/sw.js : seul le numéro de version y est inscrit ici.
 sw = (src / "sw.js").read_text(encoding="utf-8")
 assert sw.count("__BUILD__") == 1, "le repère de version doit apparaître une seule fois dans source/sw.js"
-(root / "sw.js").write_text(sw.replace("__BUILD__", build), encoding="utf-8")
+assert sw.count("__MEDIAS__") == 1, "le repère des images et musiques doit apparaître une seule fois dans source/sw.js"
+(root / "sw.js").write_text(sw.replace("__BUILD__", build).replace("__MEDIAS__", liste), encoding="utf-8")
 
 # Vérifie la syntaxe du script si node est disponible.
 js = re.findall(r"<script>(.*?)</script>", page, re.S)[0]
@@ -37,4 +46,4 @@ except FileNotFoundError:
     print("node absent : syntaxe non vérifiée")
 finally:
     tmp.unlink(missing_ok=True)
-print("version", build, "-", len(page), "octets")
+print("version", build, "-", len(page), "octets -", len(medias), "images et musiques,", sum((root / k).stat().st_size for k in medias) // 1024, "Ko")

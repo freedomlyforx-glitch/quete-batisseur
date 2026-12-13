@@ -82,17 +82,29 @@ Dans la fiche du sage, le joueur peut activer une notification par jour, entre 8
 - Un site sans serveur ne peut pas envoyer de notification : l'envoi passe par un petit service à part, dont l'adresse est dans `source/main.js` (`NF.url`) et dont le code vit dans un autre dépôt, privé. Il ne reçoit que l'adresse de notification du téléphone, après un code que le joueur tape une seule fois, et n'envoie qu'un signal "c'est le matin" avec un texte de secours. Le code n'est écrit nulle part dans ce dépôt, et ne doit jamais l'être.
 - Le rappel ne valide rien : comme le reste du jeu, il ne fait que dire ce qui reste à faire.
 
+## Les images et les musiques des combats
+
+Les combats se jouent avec des images dessinées (dossier `img/`) et des musiques enregistrées (dossier `musique/`). La carte du monde, les donjons et l'écran-titre restent dessinés par le code.
+
+- `img/` : une image par monstre (`gobelin`, `crapaud`, `loup`, `gargouille`, `corbeau`, `nuee`, `troll`, `chevalier`, `sorciere`, `spectre`, `golem`, `hydre`, `dragon`, `enigme`), ses variantes (`roi` pour le crapaud couronné, `chauves` pour la nuée de chauves-souris, `troll-2` pour le troll violet, `enigme-bleue`, `-rose`, `-verte`, `-violette`), le héros (`heros`, `heros-attaque`) et un décor par donjon (`fond-0` à `fond-3`, 288 x 432). Le choix de l'image se fait dans `imgMon()` (`source/main.js`). Les monstres regardent vers la droite, le héros vers la gauche, les pieds au bord bas de l'image, fond transparent.
+- `musique/` : `titre.mp3` (l'écran-titre et le thème du sage), `monde.mp3`, `donjon.mp3`, `combat.mp3`, `gardien.mp3`. La table `MUS` de `source/main.js` donne pour chacune son volume. À la victoire, la musique se tait pour laisser la fanfare.
+- Rien de cela n'est obligatoire : tant qu'une image n'est pas arrivée, ou sur un écran trop petit pour elle, le jeu dessine la sienne (`art.js`) ; si une musique manque, le petit synthé joue son air. Les valeurs acceptées dans `sage.json` ne changent pas : `allure` reste l'un des treize monstres.
+- `source/build.py` inscrit dans le jeu la liste de ces fichiers avec l'empreinte de leur contenu. Le téléphone garde chaque fichier (réserve `qb-medias` de `sw.js`) et ne le retélécharge que si son contenu change. Pour remplacer ou ajouter une image ou une musique : dépose le fichier, relance `python3 source/build.py`, envoie. Une image de monstre d'un nouveau nom doit aussi être prévue dans `imgMon()`.
+- Les images ont été créées avec ChatGPT (planches de 8 sujets sur fond magenta uni, style jeu de rôle 16 bits), puis découpées et réduites avec les outils de `source/outils/` : `decoupe.py` (une planche vers des images détourées), `variantes.py` (variantes de couleur), `fond.py` (un décor à la taille du jeu). Les musiques ont été créées avec Suno (formule payante, qui permet de les utiliser ici). Ce sont des créations faites pour ce jeu : ne mets jamais dans ce dépôt une image ou une musique venue d'un autre jeu, d'un film ou d'un artiste.
+- Claude ne peut pas écouter : le volume se règle aux mesures (à la sortie du jeu, les crêtes des musiques sont environ 9 décibels sous celles de la fanfare de victoire, et juste sous celles du coup d'épée) et à l'avis du joueur.
+
 ## Modifier le jeu lui-même
 
 Les sources sont dans `source/` :
 - `head.html` : la page et les styles
-- `art.js` : les dessins (personnages, monstres, décors, fonds de combat)
+- `art.js` : les dessins (personnages, monstres, décors, fonds de combat), utilisés partout sauf quand une image de `img/` les remplace en combat
 - `world.js` : les données (`DJ`, les étapes), la carte du monde, les donjons
-- `main.js` : le son, le moteur, les combats, le carnet, le lien avec `sage.json`, le réglage du rappel du matin
-- `sw.js` : le programme d'arrière-plan du téléphone (jeu hors connexion, affichage du rappel du matin)
+- `main.js` : le son et les musiques, le moteur, les images des combats, les combats, le carnet, le lien avec `sage.json`, le réglage du rappel du matin
+- `sw.js` : le programme d'arrière-plan du téléphone (jeu hors connexion, garde des images et des musiques, affichage du rappel du matin)
 
 Après une modification, lance `python3 source/build.py` : il régénère `index.html`, `sw.js` et `version.json` à la racine. Envoie ensuite tous les fichiers. Ne modifie jamais à la main `index.html` ni le `sw.js` de la racine. Garde les identifiants des étapes stables : la progression du joueur est enregistrée sur son téléphone (clé `jeu/v2`). Le téléphone prend la nouvelle version au lancement suivant.
 
 Avant d'envoyer un changement du code, lance les essais (ils ne font rien partir vers un vrai téléphone) :
-- `node source/essais/essai_sw.mjs` : le texte du rappel, cas par cas
-- `node source/essais/essai_page.mjs` : le jeu entier dans un navigateur sans écran (réglages en tête du fichier)
+- `node source/essais/essai_sw.mjs` : le texte du rappel, cas par cas, et la garde des images et des musiques sur le téléphone
+- `node source/essais/essai_page.mjs` : le rappel du matin dans le jeu entier, ouvert dans un navigateur sans écran (réglages en tête du fichier)
+- `node source/essais/essai_medias.mjs` : les images et les musiques dans le jeu entier (la bonne musique au bon moment, une image par épreuve, rien de retéléchargé, le jeu sans ces fichiers)

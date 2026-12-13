@@ -3,12 +3,19 @@
 // on ne modifie que la source.
 //
 // 1) Réseau d'abord (toujours la dernière version en ligne), copie locale pour jouer hors connexion.
+//    Les images et les musiques, plus lourdes, font l'inverse : une fois reçues, elles sont gardées dans la réserve
+//    "qb-medias" et ne sont plus retéléchargées, même quand le jeu est mis à jour. Chacune est demandée avec
+//    l'empreinte de son contenu (?h=...) : si le fichier change, son adresse change, et l'ancienne copie est effacée.
 // 2) Rappel du matin : quand le signal du matin arrive, il affiche la notification. Le texte est écrit ici, sur le
 //    téléphone, à partir de la partie (que le jeu range dans la réserve "qb-notif") et de sage.json.
-const C="qb-__BUILD__",NOTIF="qb-notif",F=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png","badge.png"];
+const C="qb-__BUILD__",NOTIF="qb-notif",MEDIAS="qb-medias",M=__MEDIAS__,F=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png","badge.png"];
 self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:"reload"})))))});
-self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x!==NOTIF).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
-self.addEventListener("fetch",e=>{const u=new URL(e.request.url);if(e.request.method!=="GET"||u.origin!==location.origin||/(sage|version)\.json$/.test(u.pathname))return;
+// le nom d'un fichier du jeu ("img/gobelin.png") si l'adresse est celle d'une image ou d'une musique à jour, sinon rien
+const media=adr=>{const u=new URL(adr),base=new URL(self.registration.scope).pathname,nom=u.pathname.indexOf(base)===0?u.pathname.slice(base.length):"";return u.origin===location.origin&&M[nom]&&u.search==="?h="+M[nom]?nom:""};
+const menage=()=>caches.open(MEDIAS).then(c=>c.keys().then(ks=>Promise.all(ks.map(q=>media(q.url)?null:c.delete(q))))).catch(()=>{});
+self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x!==NOTIF&&x!==MEDIAS).map(x=>caches.delete(x)))).then(menage).then(()=>self.clients.claim())));
+self.addEventListener("fetch",e=>{const u=new URL(e.request.url);if(e.request.method!=="GET"||u.origin!==location.origin||/(sage|version)\.json$/.test(u.pathname)||e.request.headers.has("range"))return;
+  if(media(e.request.url)){e.respondWith(caches.open(MEDIAS).then(c=>c.match(e.request).then(r=>r||fetch(e.request).then(n=>{if(n.status===200)c.put(e.request,n.clone()).catch(()=>{});return n}))));return}
   e.respondWith(fetch(e.request,{cache:"no-cache"}).then(r=>{if(r.ok){const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp)).catch(()=>{})}return r}).catch(()=>caches.match(e.request,{ignoreSearch:true})))});
 
 /* ---------- rappel du matin ---------- */
