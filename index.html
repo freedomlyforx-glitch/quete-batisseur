@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d0a18">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -12,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
 <title>La Quête du Bâtisseur</title>
-<meta name="claude:search" content="Un jeu de rôle en pixels façon vieux Final Fantasy, en plein écran : un petit héros explore une carte au coucher du soleil, entre dans quatre donjons éclairés à la torche et affronte des monstres en combat. Chaque monstre est une vraie étape d'un projet d'entreprise, vaincu seulement quand l'action est faite dans la vraie vie. Un sage, maître du jeu, discute avec le joueur et ajoute des épreuves. Musique et bruitages rétro, carnet de quêtes, compteur de refus.">
+<meta name="description" content="Un jeu de rôle en pixels : une carte, quatre donjons et des combats au tour par tour.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
@@ -82,18 +83,15 @@ button:focus-visible,textarea:focus-visible{outline:3px solid var(--or);outline-
 #wCh button:disabled{opacity:.45}
 
 /* Carnet et sage */
-#sheet{position:absolute;inset:0;background:rgba(8,6,20,.68);display:flex;align-items:flex-end;justify-content:center;z-index:9;padding:8px}
+#sheet{position:absolute;inset:0;background:rgba(8,6,20,.68);display:flex;align-items:flex-end;justify-content:center;z-index:9;padding:calc(8px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom))}
 .sbox{width:min(640px,100%);max-height:100%;display:flex;flex-direction:column;padding:12px 14px}
 .sh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
 .sh b{font-size:22px;line-height:1.1}
-.sh button,#shF button{min-height:44px;padding:8px 14px;border-radius:10px;background:#eef0ff;color:#111b62}
-#shF button.y{background:linear-gradient(#f6c34a,#e09a22);color:#2b1a0a}
-#mic.on{background:var(--rouge);color:#fff}
+.sh button{min-height:44px;padding:8px 14px;border-radius:10px;background:#eef0ff;color:#111b62}
 #shB{flex:1;overflow-y:auto;font-family:Nunito,system-ui,sans-serif;font-size:16px;touch-action:pan-y;padding-right:2px}
-#shF{display:flex;gap:8px;align-items:flex-end;margin-top:8px}
-#shF textarea{flex:1;font:16px Nunito,system-ui,sans-serif;padding:10px;border-radius:10px;border:2px solid #eef0ff;background:#0c1450;color:#fff;min-height:50px;resize:none;user-select:text;-webkit-user-select:text}
-#shI{font-size:13px;color:#cfd4ff;margin-top:4px}
-#shI:empty{display:none}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.acts button,.acts a{flex:1 1 auto;min-height:48px;padding:10px 14px;border-radius:10px;background:#eef0ff;color:#111b62;font:700 17px/1.1 var(--px);text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center}
+.acts .y{background:linear-gradient(#f6c34a,#e09a22);color:#2b1a0a}
 .chapt{font:500 15px/1.3 var(--px);color:#cfd4ff;margin:0 0 12px}
 .chapt b{display:block;font-size:19px;color:#fff}
 .dj{margin:0 0 16px}
@@ -150,8 +148,6 @@ button:focus-visible,textarea:focus-visible{outline:3px solid var(--or);outline-
   <div id="sheet" hidden><div class="sbox ff">
     <div class="sh"><b id="shT"></b><button id="shX">Fermer</button></div>
     <div id="shB"></div>
-    <div id="shF" hidden><textarea id="msg" placeholder="Raconte ce que tu as fait, ce qui te bloque…" aria-label="Message au sage"></textarea><button id="mic" hidden>Micro</button><button id="send" class="y">Dire</button></div>
-    <div id="shI"></div>
   </div></div>
   <div id="toast" class="ff" role="status"></div>
 </div>
@@ -526,8 +522,8 @@ const DJ=[
 const POOL=["gobelin","crapaud","loup","gargouille","corbeau","nuee","troll","sorciere"];
 const def=()=>({xp:0,refus:0,done:{},extra:[[],[],[],[]],coffres:[],journal:[],chat:[],map:-1,x:13,y:29,mv:MV,rev:0,intro:0});
 let S=def();
-function steps(i){const d=DJ[i].s.map((s,k)=>({id:"d"+i+"s"+k,type:s[0],nom:s[1],txt:s[2],spr:s[3],pal:s[4]||{},need:s[5]||0})),b=d.pop();
-  const ex=(S.extra[i]||[]).map((e,k)=>({id:String(e.id),type:e.type==="e"?"e":"m",nom:String(e.nom||"Monstre"),txt:String(e.txt||""),spr:e.type==="e"?"enigme":POOL[(hsh(k,i,String(e.nom||"").length)*POOL.length)|0],pal:e.type==="e"?{glow:"#c9a8ff"}:{},need:0}));
+function steps(i){const ov=S.txt||{},d=DJ[i].s.map((s,k)=>{const id="d"+i+"s"+k,o=ov[id]||{};return{id,type:s[0],nom:o.nom?String(o.nom).slice(0,48):s[1],txt:o.action?String(o.action).slice(0,240):s[2],spr:s[3],pal:s[4]||{},need:s[5]||0}}),b=d.pop();
+  const ex=(S.extra[i]||[]).map((e,k)=>({id:String(e.id),type:e.type==="e"?"e":"m",nom:String(e.nom||"Monstre"),txt:String(e.txt||""),spr:e.type==="e"?"enigme":e.spr&&MON[e.spr]?e.spr:POOL[(hsh(k,i,String(e.nom||"").length)*POOL.length)|0],pal:e.type==="e"?{glow:"#c9a8ff"}:{},need:0}));
   return[...d,...ex,b]}
 const djDone=i=>steps(i).every(s=>S.done[s.id]);
 const unlocked=i=>i===0||djDone(i-1);
@@ -683,7 +679,6 @@ document.addEventListener("visibilitychange",()=>{if(!AU.ctx)return;try{const p=
 /* ================= Moteur ================= */
 const app=$("app"),cv=$("cv"),lt=$("lt"),G=cv.getContext("2d"),L=lt.getContext("2d");
 const RM=matchMedia("(prefers-reduced-motion:reduce)").matches;
-const CL=window.claude&&window.claude.use?window.claude:{use:()=>Promise.resolve(null)};
 const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let Z=2,VW=195,VH=350,map=null,world=null,mode="title",now=0,route=null,held=null,parts=[],B=null,started=false,lastSave=0;
 const hero={x:13,y:29,fx:13,fy:29,px:0,py:0,mv:1,moving:false,dir:0,n:0},cam={x:0,y:0,f:.5};
@@ -692,18 +687,11 @@ function resize(){const w=app.clientWidth||innerWidth,h=app.clientHeight||innerH
 addEventListener("resize",resize);
 
 /* ---------- sauvegarde ---------- */
-let db=null,dbReady=false,saveP=Promise.resolve();
 function fix(o){const s=Object.assign(def(),o||{});if(!Array.isArray(s.extra))s.extra=[];s.extra=[0,1,2,3].map(k=>Array.isArray(s.extra[k])?s.extra[k]:[]);["coffres","journal","chat"].forEach(k=>{if(!Array.isArray(s[k]))s[k]=[]});if(!s.done||typeof s.done!=="object")s.done={};
   s.xp=+s.xp||0;s.refus=+s.refus||0;if(s.mv!==MV||!(s.map>=-1&&s.map<4)){s.map=-1;s.x=SPAWN[0];s.y=SPAWN[1];s.mv=MV}return s}
 function saveLocal(){try{localStorage.setItem(PATH,JSON.stringify(S))}catch(e){}}
-function save(){S.rev=(S.rev||0)+1;saveLocal();if(db&&dbReady){const c=JSON.parse(JSON.stringify(S));saveP=saveP.then(()=>db.doc(PATH).set(c)).catch(()=>{})}}
+function save(){S.rev=(S.rev||0)+1;saveLocal()}
 try{const l=localStorage.getItem(PATH);if(l)S=fix(JSON.parse(l))}catch(e){}
-CL.use("db").then(async d=>{if(!d)return;db=d;
-  for(let k=0;k<3&&!dbReady;k++){try{const sn=await d.doc(PATH).get();
-      if(sn.exists){const r=fix(JSON.parse(JSON.stringify(sn.data())));if((r.rev||0)>=(S.rev||0)){if(started){r.map=S.map;r.x=S.x;r.y=S.y}S=r;saveLocal();if(started&&!B&&mode!=="title"){if(S.map>=0)refreshDungeon()}ui();label()}dbReady=true;if((S.rev||0)>(r.rev||0))save()}
-      else if(!(sn.metadata&&sn.metadata.fromCache)){dbReady=true;if(S.rev>0)save()}
-    }catch(e){}
-    if(!dbReady)await new Promise(r=>setTimeout(r,2500))}});
 
 /* ---------- interface ---------- */
 function ui(){const l=lvlOf(S.xp),a=need(l),b=need(l+1);$("lvl").textContent="Niv. "+l;$("titre").textContent=TITRES[Math.min(l-1,TITRES.length-1)];$("xpbar").style.width=Math.round((S.xp-a)/(b-a)*100)+"%";
@@ -764,6 +752,7 @@ function goTo(tx,ty){if(map.kind==="ow"){const t=map.trig[tx+","+ty];if(t&&t.o){
   if(!found)return;const path=[];let c=key(found[0],found[1]);while(prev.get(c)!==-1){const p=prev.get(c);path.unshift([(c%W)-(p%W),((c/W)|0)-((p/W)|0)]);c=p}
   if(tgt)path.push([tx-found[0],ty-found[1]]);route=path;held=null}
 function update(dt){
+  if(sageNew&&started&&!introDue&&map&&mode==="map"&&!B&&!hero.moving){const r=sageNew;sageNew=null;try{applySage(r)}catch(e){console.error(e)}}
   if(map&&mode!=="title"&&!B){
     if(hero.moving){hero.mv+=dt/(route?125:150);if(hero.mv>=1){hero.mv=1;hero.moving=false;hero.n++;if(S.map<0){S.x=hero.x;S.y=hero.y;if(now-lastSave>1500){saveLocal();lastSave=now}}}}
     if(mode==="map"&&!hero.moving){if(route&&route.length){const[dx,dy]=route.shift();if(!step(dx,dy))route=null}else if(held)step(held[0],held[1])}
@@ -846,9 +835,9 @@ function drawBattle(t){const b=B,e=t-b.t0,fy=b.fy;if(!b.bg)b.bg=battleBg(b.th,VW
   for(const p of parts){G.globalAlpha=Math.min(1,p.l/p.m*2.2);G.fillStyle=p.c;G.fillRect(Math.round(p.x-cam.x),Math.round(p.y-cam.y),p.sz||1,p.sz||1)}G.globalAlpha=1}
 
 /* ---------- carnet de quêtes et sage ---------- */
-let SM="map",sample=null,busy=false,sageMsg="";
-function openSheet(kind){if(mode!=="map"&&mode!=="sheet")return;if(mode!=="sheet")SM=mode;mode="sheet";held=null;route=null;$("sheet").hidden=false;$("shF").hidden=kind!=="sage";$("shT").textContent=kind==="sage"?"Le sage du Val":"Carnet de quêtes";$("shI").textContent=kind==="sage"?sageMsg:"";if(kind==="sage")chat();else quests();uiVis()}
-function openSage(){openSheet("sage")}
+let SM="map",introDue=false;
+function openSheet(kind){if(mode!=="map"&&mode!=="sheet")return;if(mode!=="sheet")SM=mode;mode="sheet";held=null;route=null;$("sheet").hidden=false;$("shT").textContent=kind==="sage"?"Le sage du Val":"Carnet de quêtes";if(kind==="sage")sageSheet();else quests();uiVis()}
+function openSage(){openSheet("sage");pull()}
 $("shX").onclick=()=>{SFX.blip();$("sheet").hidden=true;mode=SM;uiVis()};
 $("bQ").onclick=()=>{audioInit();SFX.blip();openSheet("q")};
 $("bS").onclick=()=>{audioInit();SFX.blip();openSage()};
@@ -857,25 +846,37 @@ function quests(){const nd=[0,1,2,3].filter(djDone).length;
   let h=`<p class="chapt"><b>Chapitre 1 · L'entreprise sur les rails</b>Premier client payant hors famille avant le 15 mars 2027. ${joursRestants()} jours restants, ${nd} donjon${nd>1?"s":""} sur 4, ${S.refus} refus sur 20.</p>`;
   DJ.forEach((d,i)=>{h+=`<div class="dj${unlocked(i)?"":" lock"}"><h3>${esc(d.nom)}<span>${esc(d.duree)}</span></h3><ul class="st">${steps(i).map(s=>`<li class="${S.done[s.id]?"ok":""}"><b>${esc(s.nom)}${s.type==="b"?"<em>gardien</em>":""}</b>${esc(s.txt)}</li>`).join("")}</ul></div>`});
   h+=`<p class="sec">Journal d'aventure</p><ul class="jr">${S.journal.length?S.journal.slice(0,20).map(x=>`<li><span>${esc(x.d)}</span>${esc(x.t)}</li>`).join(""):"<li>Ton aventure commence.</li>"}</ul>`;$("shB").innerHTML=h;$("shB").scrollTop=0}
-function chat(){const c=$("shB");c.innerHTML=`<div class="chat">${(S.chat.length?S.chat:[{role:"assistant",content:"Te voilà, bâtisseur. Ici, on ne gagne rien en préparant : chaque monstre tombe quand tu agis dans la vraie vie. Dis-moi, quelle porte pousses-tu cette semaine ?"}]).slice(-30).map(m=>`<div class="m ${m.role==="user"?"u":"a"}">${esc(m.content)}</div>`).join("")}</div>`;c.scrollTop=c.scrollHeight}
-const PROMPT=`Tu es le sage du Val, maître du jeu de "La Quête du Bâtisseur", un jeu de rôle façon vieux Final Fantasy fait pour Thomas (44 ans, opticien à Aix-les-Bains, entrepreneur). Chaque monstre est une vraie étape de son projet : lancer une activité d'automatisation par l'IA pour les petites entreprises (administratif, factures, relances, tri des mails), en s'appuyant sur ce qu'il a déjà automatisé dans son magasin. Il commence par des entreprises physiques proches (Calipage, Camif Habitat, commerces de sa rue), puis visera le 100 % en ligne.
-Structure : chapitre 1 = l'entreprise sur les rails, premier client payant hors famille avant le 15 mars 2027. Quatre donjons de quelques semaines (Grotte du Premier Pas, Tour de la Vitrine, Marais du Refus, Château du Premier Trésor). Dans un donjon, les monstres et énigmes se battent dans l'ordre qu'il veut ; le gardien n'apparaît qu'une fois tous les autres vaincus.
-Ce que tu sais de lui : il a lancé son magasin par "l'énergie du désespoir" ; aujourd'hui rien ne l'oblige, donc il repousse. Il a peur d'être jugé comme instable ou pas crédible. Il enchaîne les nouvelles idées et prépare beaucoup au lieu d'aller voir des clients. C'est un très bon vendeur et un bon conteur. Collecter des refus est un objectif : 20 refus. Seules les actions réelles rapportent de l'expérience.
-Ton style : un sage de jeu de rôle, chaleureux et percutant, qui motive à fond et reste concret. Tu le tutoies. 4 à 6 phrases maximum, français simple, sans anglicismes, sans émoticônes, guillemets droits. Termine toujours par l'action précise à faire aujourd'hui, en moins de 10 minutes. S'il parle d'une nouvelle idée de projet, ramène-le fermement au donjon en cours. S'il prépare trop, pousse-le à montrer une version imparfaite. Célèbre chaque refus.
-Outil : ajouter_monstre ajoute une étape réelle dans un donjon quand il en a besoin pour avancer, par exemple une entreprise précise qu'il cite. N'ajoute que des actions concrètes, jamais de la réflexion.`;
-CL.use("sample").then(s=>{sample=s;if(!s){sageMsg="Dans cette appli, le sage ne peut pas répondre : pour lui parler, ouvre le jeu dans Claude. Ta progression ici reste sur ce téléphone.";if(!$("shF").hidden)$("shI").textContent=sageMsg}});
-CL.use("dictation").then(d=>{if(!d)return;const m=$("mic");m.hidden=false;let on=false;m.onclick=()=>{if(on){d.stop().catch(()=>{});return}d.start().catch(()=>{})};
-  d.onState(({state})=>{on=state==="listening";m.classList.toggle("on",on);m.textContent=on?"Stop":"Micro"});d.onFinal(({text})=>{const t=$("msg");t.value=(t.value?t.value+" ":"")+text})});
-$("send").onclick=async()=>{const t=$("msg").value.trim();if(!t||busy)return;if(!sample)return toast("Pour parler au sage, ouvre le jeu dans Claude");
-  busy=true;$("msg").value="";S.chat.push({role:"user",content:t});const last={role:"assistant",content:"…"};S.chat.push(last);chat();
-  const etat={niveau:lvlOf(S.xp),xp:S.xp,refus:S.refus,jours_restants:joursRestants(),donjons:DJ.map((d,i)=>({numero:i+1,nom:d.nom,ouvert:unlocked(i),termine:djDone(i),etapes:steps(i).map(s=>(S.done[s.id]?"[fait] ":"[à faire] ")+s.txt)})),dernieres_actions:S.journal.slice(0,6).map(j=>j.t)};
-  let hist=S.chat.slice(0,-1).slice(-12);while(hist.length&&hist[0].role!=="user")hist.shift();
-  const input=[{role:"user",content:PROMPT+"\n\nÉtat du jeu : "+JSON.stringify(etat)},{role:"assistant",content:"Compris."},...hist.map(m=>({role:m.role,content:m.content}))];
-  const tools=[{name:"ajouter_monstre",description:"Ajoute une étape réelle (un monstre ou une énigme) dans un donjon.",inputSchema:{type:"object",properties:{donjon:{type:"integer",description:"1 à 4"},nom:{type:"string",description:"nom de monstre de jeu de rôle"},action:{type:"string",description:"l'action réelle à faire"},type:{type:"string",enum:["monstre","enigme"]}},required:["donjon","nom","action"]},
-    execute:({donjon,nom,action,type})=>{const i=Math.min(4,Math.max(1,+donjon||1))-1;if(djDone(i))return"ce donjon est déjà terminé";if(steps(i).length>=10)return"donjon plein";S.extra[i].push({id:"x"+Date.now(),type:type==="enigme"?"e":"m",nom:String(nom||"Monstre").slice(0,40),txt:String(action||"").slice(0,200)});save();if(S.map===i&&!B)refreshDungeon();toast("Un nouveau monstre rôde : "+String(nom||"").slice(0,40));return"ajouté"}}];
-  try{const r=await sample(input,{cache:false,tools,onText:({text})=>{last.content=text;if(!$("sheet").hidden&&!$("shF").hidden)chat()}});last.content=r.text||last.content}
-  catch(e){last.content=e&&e.code==="rate_limited"?"Le sage reprend son souffle. Réessaie dans une minute.":"Le sage n'a pas pu répondre. Réessaie."}
-  S.chat=S.chat.slice(-40);busy=false;save();if(!$("sheet").hidden&&!$("shF").hidden)chat()};
+function etatTexte(){const d=new Date(),fa=Object.keys(S.done).filter(k=>S.done[k]);
+  return"État de mon jeu La Quête du Bâtisseur, le "+String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")+" : niveau "+lvlOf(S.xp)+", "+S.xp+" XP, "+S.refus+" refus encaissés. Étapes vaincues : "+(fa.length?fa.join(", "):"aucune")+". Coffres ouverts : "+(S.coffres.length?S.coffres.map(i=>"donjon "+(i+1)).join(", "):"aucun")+"."}
+async function copyEtat(){const t=etatTexte(),ok=()=>toast("État copié : colle-le dans ta conversation Claude");
+  try{await navigator.clipboard.writeText(t);ok()}catch(e){const ta=document.createElement("textarea");ta.value=t;ta.style.cssText="position:fixed;left:0;top:0;opacity:0";document.body.appendChild(ta);ta.select();try{document.execCommand("copy");ok()}catch(e2){toast("Copie impossible sur ce téléphone")}ta.remove()}}
+function sageSheet(){$("shB").innerHTML=`<div class="chat"><div class="m a">${esc(S.msg||"Te voilà, bâtisseur. Ici, on ne gagne rien en préparant : chaque monstre tombe quand tu agis dans la vraie vie.")}</div></div><p class="chapt" style="margin-top:14px">Le sage vit dans ta conversation Claude. Raconte-lui là-bas ce que tu as fait : il met ton jeu à jour en une minute environ.</p><div class="acts"><button id="bCopy" class="y">Copier mon état</button><a href="https://claude.ai/" target="_blank" rel="noopener">Ouvrir Claude</a></div>`;$("bCopy").onclick=()=>{SFX.blip();copyEtat()};$("shB").scrollTop=0}
+
+/* ---------- lien avec la conversation Claude : le fichier sage.json du dépôt (voir CLAUDE.md) ---------- */
+const BUILD="20261213-152538";let sageTxt="",sageNew=null;
+const normId=v=>{v=String(v);return/^d\ds\d+$/.test(v)||v[0]==="c"?v:"c"+v};
+async function pull(){
+  try{const r=await fetch("sage.json?t="+Date.now(),{cache:"no-store"});if(r.ok){const tx=await r.text();if(tx!==sageTxt){sageTxt=tx;sageNew=JSON.parse(tx)}}}catch(e){}
+  try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(r.ok){const v=(await r.json()).build;if(v&&v!==BUILD){
+      if(mode==="title"){let ok=false;try{if(sessionStorage.getItem("qb_v")!==v){sessionStorage.setItem("qb_v",v);ok=true}}catch(e){}if(ok)location.reload()}
+      else if(!pull.told){pull.told=1;toast("Nouvelle version du jeu : ferme puis rouvre l'appli")}}}}catch(e){}}
+function applySage(r){if(!r||typeof r!=="object")return;const news=[],l0=lvlOf(S.xp);
+  S.txt=r.textes&&typeof r.textes==="object"&&!Array.isArray(r.textes)?r.textes:{};
+  const rm=(Array.isArray(r.monstres)?r.monstres:[]).filter(q=>q&&q.id!=null&&q.nom&&q.action).slice(0,40).map(q=>({id:normId(q.id),i:Math.min(4,Math.max(1,Math.round(+q.donjon)||1))-1,type:q.type==="enigme"?"e":"m",nom:String(q.nom).slice(0,48),txt:String(q.action).slice(0,240),spr:MON[q.allure]?String(q.allure):null})),ids=new Set(rm.map(q=>q.id));
+  for(const q of rm){let ex=null;for(let i=0;i<4;i++)ex=ex||S.extra[i].find(e=>e.id===q.id);
+    if(ex){ex.nom=q.nom;ex.txt=q.txt;ex.type=q.type;ex.spr=q.spr}
+    else if(!S.done[q.id]){let i=q.i;while(i<3&&S.coffres.includes(i))i++;S.extra[i].push({id:q.id,type:q.type,nom:q.nom,txt:q.txt,spr:q.spr,c:1});news.push("Nouvelle épreuve dans "+DJ[i].nom+" : "+q.nom+".")}}
+  const all=[];for(let i=0;i<4;i++)for(const s of steps(i))all.push(s);
+  for(const raw of Array.isArray(r.faits)?r.faits:[]){const id=normId(raw),s=all.find(q=>q.id===id);if(s&&!S.done[id]){S.done[id]=true;const g=XPV[s.type],lab=s.type==="b"?"Gardien vaincu : ":s.type==="e"?"Énigme résolue : ":"Monstre vaincu : ";gain(g,lab+s.nom+" · "+s.txt);news.push(lab+s.nom+" (+"+g+" XP).")}}
+  for(let i=0;i<4;i++)S.extra[i]=S.extra[i].filter(e=>!e.c||S.done[e.id]||ids.has(e.id));
+  const rf=Math.floor(+r.refus||0);if(rf>S.refus){const d=rf-S.refus;S.refus=rf;gain(25*d,"Refus encaissés : "+rf+" au total");news.push(d+" refus encaissé"+(d>1?"s":"")+" de plus (+"+25*d+" XP).")}
+  let msg=null;if(r.message&&r.message.texte&&String(r.message.id)!==String(S.msgId||"")){S.msgId=String(r.message.id);S.msg=String(r.message.texte).slice(0,600);msg=S.msg}
+  save();ui();if(S.map>=0)refreshDungeon();const up=lvlOf(S.xp)>l0?lvlOf(S.xp):0,pages=[];
+  if(msg)pages.push({who:"Le sage du Val",txt:msg});
+  if(news.length)pages.push({who:"Ton aventure avance",txt:news.join("\n")+(up?"\nNiveau "+up+" : "+titreDe(up)+" !":"")});
+  if(pages.length){if(news.length){SFX.win();burst(hero.px+8,hero.py+2,"#ffe14a",22)}else SFX.blip();say(pages)}}
+setInterval(()=>{if(!document.hidden)pull()},45000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull()});
 
 /* ---------- commandes ---------- */
 document.querySelectorAll(".dp button").forEach(b=>{const[dx,dy]=b.dataset.d.split(",").map(Number);
@@ -886,16 +887,16 @@ addEventListener("keydown",e=>{if(e.target.tagName==="TEXTAREA")return;const k=K
   else if(e.key==="Enter"||e.key===" "){const b=!$("win").hidden&&$("wCh").querySelector("button:not(:disabled)");if(b){e.preventDefault();b.click()}else if(mode==="dlg"&&DP){e.preventDefault();DP.skip()}}});
 addEventListener("keyup",e=>{const k=KEYS[e.key];if(k&&held&&held[0]===k[0]&&held[1]===k[1])held=null});
 cv.addEventListener("pointerdown",e=>{if(mode!=="map")return;audioInit();const r=cv.getBoundingClientRect();goTo(Math.floor(((e.clientX-r.left)/Z+cam.x)/T),Math.floor(((e.clientY-r.top)/Z+cam.y)/T))});
-$("bRefus").onclick=()=>{if(mode!=="map")return;audioInit();SFX.blip();say([{who:"Refus encaissé",txt:"Tu viens d'encaisser un vrai \"non\" ? Chaque refus est une victoire : ton cerveau s'habitue, et la peur recule.",ch:[["Oui, je l'ai encaissé",()=>{S.refus++;SFX.ref();burst(hero.px+8,hero.py+2,"#ffe14a",20);const up=gain(25,"Refus encaissé n°"+S.refus);toast("Refus n°"+S.refus+" · +25 XP"+(up?" · Niveau "+up+" !":""));if(up)setTimeout(()=>SFX.lvl(),400)},1],["Pas encore"]]}])};
+$("bRefus").onclick=()=>{if(mode!=="map")return;audioInit();SFX.blip();say([{who:"Refus encaissé",txt:"Tu viens d'encaisser un vrai \"non\" ? Chaque refus est une victoire : le suivant sera plus facile.",ch:[["Oui, je l'ai encaissé",()=>{S.refus++;SFX.ref();burst(hero.px+8,hero.py+2,"#ffe14a",20);const up=gain(25,"Refus encaissé n°"+S.refus);toast("Refus n°"+S.refus+" · +25 XP"+(up?" · Niveau "+up+" !":""));if(up)setTimeout(()=>SFX.lvl(),400)},1],["Pas encore"]]}])};
 function intro(){if(mode!=="map")return;say([{who:"Le sage du Val",txt:"Te voilà, bâtisseur. Quatre donjons te séparent de ton premier client. Chaque monstre est une action à faire dans la vraie vie : il ne tombe que si tu l'as vraiment faite."},{who:"Le sage du Val",txt:"Commence par la Grotte du Premier Pas, au sud-ouest du village : suis la flèche dorée. Touche la carte ou utilise la croix pour marcher. Et viens me parler quand tu veux."}])}
-$("bStart").onclick=()=>{if(started)return;audioInit();SFX.blip();started=true;fade(()=>{$("title").hidden=true;mode="map";loadMap();ui();banner(S.map<0?"Le Val d'Aix":DJ[S.map].nom,"Chapitre 1 · L'entreprise sur les rails");if(!S.intro){S.intro=1;saveLocal();setTimeout(intro,900)}})};
+$("bStart").onclick=()=>{if(started)return;audioInit();SFX.blip();started=true;fade(()=>{$("title").hidden=true;mode="map";loadMap();ui();banner(S.map<0?"Le Val d'Aix":DJ[S.map].nom,"Chapitre 1 · L'entreprise sur les rails");if(!S.intro){introDue=true;setTimeout(()=>{introDue=false;S.intro=1;saveLocal();intro()},900)}pull()})};
 
 /* ---------- boucle ---------- */
 function frame(t){now=t;const dt=Math.min(60,t-(frame.l||t));frame.l=t;
   try{update(dt);if(mode==="title"||!map){drawTitle(G,VW,VH,RM?0:t);L.clearRect(0,0,VW,VH)}else if(B){drawBattle(t);L.clearRect(0,0,VW,VH)}else{drawMap(t);lights(t)}}catch(e){if(!frame.err){frame.err=1;console.error(e)}}
   requestAnimationFrame(frame)}
-resize();$("face").getContext("2d").drawImage(HERO[0][0],0,1);ui();label();uiVis();requestAnimationFrame(frame);
-if(location.protocol==="file:")window.__qb={get S(){return S},set S(v){S=fix(v)},enter:i=>{S.map=i;loadMap()},reload:()=>refreshDungeon(),fight:k=>{const a=map.actors.filter(a=>a.kind==="mon")[k];a&&fight(a.st,a)},hero,place,camUp,monSprite,heroBattle,sEnt,sShop,sHut,sTree,sPine,sDead,sPeak,propSpr,chestSpr,HERO,SAGE,MON,get map(){return map},attack,steps};
+resize();$("face").getContext("2d").drawImage(HERO[0][0],0,1);ui();label();uiVis();requestAnimationFrame(frame);pull();
+if(location.protocol==="file:"||location.hostname==="localhost")window.__qb={get S(){return S},set S(v){S=fix(v)},enter:i=>{S.map=i;loadMap()},reload:()=>refreshDungeon(),fight:k=>{const a=map.actors.filter(a=>a.kind==="mon")[k];a&&fight(a.st,a)},hero,place,camUp,pull,etatTexte,monSprite,heroBattle,sEnt,sShop,sHut,sTree,sPine,sDead,sPeak,propSpr,chestSpr,HERO,SAGE,MON,get map(){return map},attack,steps};
 })();
 </script>
 <script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>
