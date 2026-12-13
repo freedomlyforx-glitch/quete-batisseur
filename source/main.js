@@ -58,7 +58,7 @@ addEventListener("resize",resize);
 function fix(o){const s=Object.assign(def(),o||{});if(!Array.isArray(s.extra))s.extra=[];s.extra=[0,1,2,3].map(k=>Array.isArray(s.extra[k])?s.extra[k]:[]);["coffres","journal","chat"].forEach(k=>{if(!Array.isArray(s[k]))s[k]=[]});if(!s.done||typeof s.done!=="object")s.done={};
   s.xp=+s.xp||0;s.refus=+s.refus||0;if(s.mv!==MV||!(s.map>=-1&&s.map<4)){s.map=-1;s.x=SPAWN[0];s.y=SPAWN[1];s.mv=MV}return s}
 function saveLocal(){try{localStorage.setItem(PATH,JSON.stringify(S))}catch(e){}}
-function save(){S.rev=(S.rev||0)+1;saveLocal()}
+function save(){S.rev=(S.rev||0)+1;saveLocal();notifSync()}
 try{const l=localStorage.getItem(PATH);if(l)S=fix(JSON.parse(l))}catch(e){}
 
 /* ---------- interface ---------- */
@@ -121,6 +121,7 @@ function goTo(tx,ty){if(map.kind==="ow"){const t=map.trig[tx+","+ty];if(t&&t.o){
   if(tgt)path.push([tx-found[0],ty-found[1]]);route=path;held=null}
 function update(dt){
   if(sageNew&&started&&!introDue&&map&&mode==="map"&&!B&&!hero.moving){const r=sageNew;sageNew=null;try{applySage(r)}catch(e){console.error(e)}}
+  if(rappelDu&&!sageNew&&started&&!introDue&&map&&mode==="map"&&!B&&!hero.moving){rappelDu=false;const p=prochaine();if(p){SFX.blip();say([{who:"Le sage du Val",txt:"Ton action du jour : "+p.nom+".\n"+p.txt}])}}
   if(map&&mode!=="title"&&!B){
     if(hero.moving){hero.mv+=dt/(route?125:150);if(hero.mv>=1){hero.mv=1;hero.moving=false;hero.n++;if(S.map<0){S.x=hero.x;S.y=hero.y;if(now-lastSave>1500){saveLocal();lastSave=now}}}}
     if(mode==="map"&&!hero.moving){if(route&&route.length){const[dx,dy]=route.shift();if(!step(dx,dy))route=null}else if(held)step(held[0],held[1])}
@@ -218,7 +219,7 @@ function etatTexte(){const d=new Date(),fa=Object.keys(S.done).filter(k=>S.done[
   return"État de mon jeu La Quête du Bâtisseur, le "+String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")+" : niveau "+lvlOf(S.xp)+", "+S.xp+" XP, "+S.refus+" refus encaissés. Étapes vaincues : "+(fa.length?fa.join(", "):"aucune")+". Coffres ouverts : "+(S.coffres.length?S.coffres.map(i=>"donjon "+(i+1)).join(", "):"aucun")+"."}
 async function copyEtat(){const t=etatTexte(),ok=()=>toast("État copié : colle-le dans ta conversation Claude");
   try{await navigator.clipboard.writeText(t);ok()}catch(e){const ta=document.createElement("textarea");ta.value=t;ta.style.cssText="position:fixed;left:0;top:0;opacity:0";document.body.appendChild(ta);ta.select();try{document.execCommand("copy");ok()}catch(e2){toast("Copie impossible sur ce téléphone")}ta.remove()}}
-function sageSheet(){$("shB").innerHTML=`<div class="chat"><div class="m a">${esc(S.msg||"Te voilà, bâtisseur. Ici, on ne gagne rien en préparant : chaque monstre tombe quand tu agis dans la vraie vie.")}</div></div><p class="chapt" style="margin-top:14px">Le sage vit dans ta conversation Claude. Raconte-lui là-bas ce que tu as fait : il met ton jeu à jour en une minute environ.</p><div class="acts"><button id="bCopy" class="y">Copier mon état</button><a href="https://claude.ai/" target="_blank" rel="noopener">Ouvrir Claude</a></div>`;$("bCopy").onclick=()=>{SFX.blip();copyEtat()};$("shB").scrollTop=0}
+function sageSheet(){const p=prochaine();$("shB").innerHTML=`<div class="chat"><div class="m a">${esc(S.msg||"Te voilà, bâtisseur. Ici, on ne gagne rien en préparant : chaque monstre tombe quand tu agis dans la vraie vie.")}</div>${p?`<div class="m a"><b>Ton action du jour : ${esc(p.nom)}</b>${esc(p.txt)}</div>`:""}</div><p class="chapt" style="margin-top:14px">Le sage vit dans ta conversation Claude. Raconte-lui là-bas ce que tu as fait : il met ton jeu à jour en une minute environ.</p><div class="acts"><button id="bCopy" class="y">Copier mon état</button><a href="https://claude.ai/" target="_blank" rel="noopener">Ouvrir Claude</a></div><p class="sec" style="margin-top:16px">Rappel du matin</p><div id="nf"></div>`;$("bCopy").onclick=()=>{SFX.blip();copyEtat()};nfUI();$("shB").scrollTop=0}
 
 /* ---------- lien avec la conversation Claude : le fichier sage.json du dépôt (voir CLAUDE.md) ---------- */
 const BUILD="__BUILD__";let sageTxt="",sageNew=null;
@@ -246,12 +247,79 @@ function applySage(r){if(!r||typeof r!=="object")return;const news=[],l0=lvlOf(S
 setInterval(()=>{if(!document.hidden)pull()},45000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull()});
 
+/* ---------- rappel du matin : une notification par jour sur le téléphone (voir CLAUDE.md) ---------- */
+// Un site sans serveur ne peut pas envoyer de notification tout seul : l'envoi passe par un petit service à part, qui ne
+// reçoit que l'adresse de notification de ce téléphone. Le texte du rappel est écrit par le téléphone lui-même
+// (source/sw.js), à partir de la partie que notifSync() range dans la réserve "qb-notif".
+const NF={url:"https://collab-topaz.vercel.app/api/jeu",cle:"BMfZpR9dFYqycY7s9h9AYbnoHURjkDz2kEErOSGMOyhkme4pPBs4yO65V7L7LSYJiQIj8-CdDR7uu-Rfz9mRkR8",etat:"",occupe:false,saisi:""};
+let NP={on:false,code:"",vu:0},rappelDu=false;
+try{const j=JSON.parse(localStorage.getItem("qb_notif")||"null");if(j&&typeof j==="object")NP={on:j.on===true,code:String(j.code||"").slice(0,20),vu:+j.vu||0}}catch(e){}
+const nfGarder=()=>{try{localStorage.setItem("qb_notif",JSON.stringify(NP))}catch(e){}};
+// l'épreuve du jour : la première qui reste dans le donjon en cours ; le gardien en dernier ; un troll des refus seulement s'il ne reste que lui
+function prochaine(){for(let i=0;i<4;i++){const r=steps(i).filter(s=>!S.done[s.id]);if(!r.length)continue;const o=r.filter(s=>s.type!=="b");return o.length?(o.find(s=>!(s.need>S.refus))||o[0]):r[0]}return null}
+function notifSync(){try{if(!("caches"in window))return;const file=[],tot=[];
+  for(let i=0;i<4;i++){const st=steps(i);tot.push(st.length);for(const s of st)if(!S.done[s.id])file.push({id:s.id,d:i,nom:s.nom,txt:s.txt,b:s.type==="b"?1:0,need:s.need||0})}
+  caches.open("qb-notif").then(c=>c.put("etat.json",new Response(JSON.stringify({v:1,t:Date.now(),refus:S.refus,fin:FIN.getTime(),dj:DJ.map(d=>d.nom),tot,file}),{headers:{"content-type":"application/json"}}))).catch(()=>{})}catch(e){}}
+const nfPossible=()=>"serviceWorker"in navigator&&"PushManager"in window&&"Notification"in window;
+const estIphone=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const estInstallee=()=>{try{return navigator.standalone===true||matchMedia("(display-mode:standalone)").matches||matchMedia("(display-mode:fullscreen)").matches}catch(e){return false}};
+const octets=s=>{const b=atob((s+"===".slice((s.length+3)%4)).replace(/-/g,"+").replace(/_/g,"/")),o=new Uint8Array(b.length);for(let i=0;i<b.length;i++)o[i]=b.charCodeAt(i);return o};
+const nfDelai=(p,ms)=>Promise.race([p,new Promise((_,non)=>setTimeout(()=>non(new Error("délai dépassé")),ms))]);
+// un envoi de texte simple : le navigateur n'a pas de permission préalable à demander au service
+const nfAppel=(quoi,corps)=>fetch(NF.url+"?"+quoi+"=1",{method:"POST",cache:"no-store",body:JSON.stringify(corps)}).then(r=>r.json().catch(()=>null).then(j=>({statut:r.status,j})));
+const nfAbonnement=()=>nfPossible()?nfDelai(navigator.serviceWorker.ready,15000).then(reg=>reg.pushManager.getSubscription()):Promise.resolve(null);
+const NF_QUOI="Chaque matin, entre 8\u00a0h et 9\u00a0h, une notification te dit où tu en es et ton action du jour.";
+const NF_AIDE={
+  installer:"Sur iPhone, les notifications ne marchent que depuis l'icône du jeu sur l'écran d'accueil. Dans Safari : touche le bouton Partager, puis \"Sur l'écran d'accueil\". Ouvre ensuite le jeu depuis cette icône et reviens ici.",
+  impossible:"Ce téléphone ou ce navigateur ne sait pas recevoir les notifications du jeu. Sur iPhone, il faut iOS 16.4 ou plus. Sur Android, ouvre le jeu avec Chrome.",
+  refuse:"Les notifications sont bloquées pour le jeu sur ce téléphone. Sur Android : appuie longuement sur l'icône du jeu, puis \"Infos sur l'appli\", \"Notifications\", et autorise-les. Sur iPhone : Réglages, Notifications, Bâtisseur, puis \"Autoriser les notifications\". Reviens ensuite ici et touche à nouveau le bouton.",
+  attente:"Tu n'as pas encore donné l'autorisation. Touche à nouveau le bouton, puis choisis \"Autoriser\".",
+  code:NF_QUOI+" Pour l'activer, entre le code du jeu donné dans ta conversation Claude. C'est une seule fois par téléphone.",
+  mauvais:"Ce code n'est pas le bon. Il fait 8 caractères, par exemple ABCD-2345 : regarde dans ta conversation Claude.",
+  pasPret:"Le rappel n'est pas encore branché. Dis-le dans ta conversation Claude.",
+  erreur:"L'activation n'a pas abouti. Vérifie ta connexion et réessaie."};
+function nfUI(){const b=$("nf");if(!b)return;
+  if(NP.on){b.innerHTML=`<p class="chapt">Activé sur ce téléphone. ${NF_QUOI}</p><div class="acts"><button id="nfT">Essayer</button><button id="nfX">Arrêter</button></div>`;
+    $("nfT").onclick=()=>{SFX.blip();nfEssai()};$("nfX").onclick=()=>{SFX.blip();nfArreter()};return}
+  const et=NF.etat||(nfPossible()&&!NP.code?"code":""),champ=et==="code"||et==="mauvais";
+  b.innerHTML=`<p class="chapt">${esc(NF_AIDE[et]||NF_QUOI)}</p>${champ?`<input id="nfCode" class="code" type="text" value="${esc(NF.saisi)}" maxlength="12" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Ton code ici" aria-label="Code du jeu">`:""}<div class="acts"><button id="nfA" class="y"${NF.occupe?" disabled":""}>${NF.occupe?"Activation en cours":"Activer le rappel du matin"}</button></div>`;
+  $("nfA").onclick=()=>{SFX.blip();nfActiver()}}
+function nfActiver(){if(NF.occupe)return;const ch=$("nfCode");if(ch)NF.saisi=ch.value;
+  if(!nfPossible()){NF.etat=estIphone()&&!estInstallee()?"installer":"impossible";return nfUI()}
+  const code=String(NF.saisi||NP.code||"").trim();
+  if(!code){NF.etat="code";return nfUI()}
+  if(Notification.permission==="denied"){NF.etat="refuse";return nfUI()}
+  NF.occupe=true;nfUI();const fin=et=>{NF.occupe=false;NF.etat=et;nfUI()};
+  // la demande d'autorisation doit partir tout de suite après le geste, sinon l'iPhone la refuse
+  Promise.resolve(Notification.requestPermission()).then(rep=>{
+    if(rep!=="granted"){fin(rep==="denied"?"refuse":"attente");return null}
+    return nfDelai(navigator.serviceWorker.ready,15000).then(reg=>reg.pushManager.getSubscription().then(a=>{
+        const neuf=()=>reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:octets(NF.cle)});
+        // un ancien abonnement fait avec une autre clé ne marcherait plus : on le refait
+        return a||neuf().catch(()=>reg.pushManager.getSubscription().then(x=>x?x.unsubscribe():null).then(neuf))}))
+      .then(ab=>nfAppel("abonner",{code,abonnement:ab.toJSON()}).then(({statut,j})=>{
+        if(j&&j.ok){NP={on:true,code,vu:Date.now()};nfGarder();NF.saisi="";notifSync();fin("");nfEssai(ab,"Rappel du matin activé : une notification d'essai arrive")}
+        else fin(j&&j.raison==="code"?"mauvais":(j&&j.raison==="pas-pret")||statut===404?"pasPret":"erreur")}))
+  }).catch(()=>fin(typeof Notification!=="undefined"&&Notification.permission==="denied"?"refuse":"erreur"))}
+function nfEssai(ab,dit){(ab?Promise.resolve(ab):nfAbonnement()).then(a=>a?nfAppel("essai",{code:NP.code,endpoint:a.endpoint}):null)
+  .then(x=>toast(x&&x.j&&x.j.ok?dit||"Notification envoyée : elle arrive dans quelques secondes":dit?"Rappel du matin activé":"L'essai n'est pas parti : arrête puis réactive le rappel"))
+  .catch(()=>toast(dit?"Rappel du matin activé":"L'essai n'est pas parti : vérifie ta connexion"))}
+function nfArreter(){nfAbonnement().then(ab=>{if(!ab)return null;const e=ab.endpoint;return ab.unsubscribe().catch(()=>{}).then(()=>nfAppel("desabonner",{endpoint:e}).catch(()=>{}))}).catch(()=>{})
+  .then(()=>{NP.on=false;nfGarder();NF.etat="";nfUI();toast("Rappel du matin arrêté sur ce téléphone")})}
+// au lancement, une fois par jour : si ce téléphone était abonné, on vérifie que c'est toujours vrai et on le redit au service
+function nfReprise(){if(!NP.on||!nfPossible()||Date.now()-(NP.vu||0)<864e5)return;
+  nfAbonnement().then(ab=>{if(!ab||Notification.permission!=="granted"){NP.on=false;nfGarder();return}
+    NP.vu=Date.now();nfGarder();nfAppel("abonner",{code:NP.code,abonnement:ab.toJSON()}).catch(()=>{})}).catch(()=>{})}
+// le jeu ouvert en touchant le rappel : le sage redit l'action du jour
+try{if(/[?&]rappel=1/.test(location.search)){rappelDu=true;history.replaceState(null,"",location.pathname)}}catch(e){}
+if("serviceWorker"in navigator)navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.qb==="rappel")rappelDu=true});
+
 /* ---------- commandes ---------- */
 document.querySelectorAll(".dp button").forEach(b=>{const[dx,dy]=b.dataset.d.split(",").map(Number);
   b.addEventListener("pointerdown",e=>{e.preventDefault();audioInit();held=[dx,dy];route=null;b.classList.add("on")});
   ["pointerup","pointerleave","pointercancel"].forEach(t=>b.addEventListener(t,()=>{if(held&&held[0]===dx&&held[1]===dy)held=null;b.classList.remove("on")}))});
 const KEYS={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],z:[0,-1],s:[0,1],q:[-1,0],d:[1,0],w:[0,-1],a:[-1,0]};
-addEventListener("keydown",e=>{if(e.target.tagName==="TEXTAREA")return;const k=KEYS[e.key];if(k){e.preventDefault();held=k;route=null}
+addEventListener("keydown",e=>{if(e.target.tagName==="TEXTAREA"||e.target.tagName==="INPUT")return;const k=KEYS[e.key];if(k){e.preventDefault();held=k;route=null}
   else if(e.key==="Enter"||e.key===" "){const b=!$("win").hidden&&$("wCh").querySelector("button:not(:disabled)");if(b){e.preventDefault();b.click()}else if(mode==="dlg"&&DP){e.preventDefault();DP.skip()}}});
 addEventListener("keyup",e=>{const k=KEYS[e.key];if(k&&held&&held[0]===k[0]&&held[1]===k[1])held=null});
 cv.addEventListener("pointerdown",e=>{if(mode!=="map")return;audioInit();const r=cv.getBoundingClientRect();goTo(Math.floor(((e.clientX-r.left)/Z+cam.x)/T),Math.floor(((e.clientY-r.top)/Z+cam.y)/T))});
@@ -263,6 +331,6 @@ $("bStart").onclick=()=>{if(started)return;audioInit();SFX.blip();started=true;f
 function frame(t){now=t;const dt=Math.min(60,t-(frame.l||t));frame.l=t;
   try{update(dt);if(mode==="title"||!map){drawTitle(G,VW,VH,RM?0:t);L.clearRect(0,0,VW,VH)}else if(B){drawBattle(t);L.clearRect(0,0,VW,VH)}else{drawMap(t);lights(t)}}catch(e){if(!frame.err){frame.err=1;console.error(e)}}
   requestAnimationFrame(frame)}
-resize();$("face").getContext("2d").drawImage(HERO[0][0],0,1);ui();label();uiVis();requestAnimationFrame(frame);pull();
-if(location.protocol==="file:"||location.hostname==="localhost")window.__qb={get S(){return S},set S(v){S=fix(v)},enter:i=>{S.map=i;loadMap()},reload:()=>refreshDungeon(),fight:k=>{const a=map.actors.filter(a=>a.kind==="mon")[k];a&&fight(a.st,a)},hero,place,camUp,pull,etatTexte,monSprite,heroBattle,sEnt,sShop,sHut,sTree,sPine,sDead,sPeak,propSpr,chestSpr,HERO,SAGE,MON,get map(){return map},attack,steps};
+resize();$("face").getContext("2d").drawImage(HERO[0][0],0,1);ui();label();uiVis();requestAnimationFrame(frame);pull();notifSync();nfReprise();
+if(location.protocol==="file:"||location.hostname==="localhost")window.__qb={get S(){return S},set S(v){S=fix(v)},enter:i=>{S.map=i;loadMap()},reload:()=>refreshDungeon(),fight:k=>{const a=map.actors.filter(a=>a.kind==="mon")[k];a&&fight(a.st,a)},hero,place,camUp,pull,etatTexte,monSprite,heroBattle,sEnt,sShop,sHut,sTree,sPine,sDead,sPeak,propSpr,chestSpr,HERO,SAGE,MON,get map(){return map},attack,steps,prochaine,notifSync,nfUI,NF,get NP(){return NP},get mode(){return mode}};
 })();

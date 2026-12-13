@@ -1,0 +1,66 @@
+// La Quête du Bâtisseur : le petit programme qui tourne en arrière-plan sur le téléphone.
+// Sa source est source/sw.js. Le fichier sw.js de la racine en est la copie, fabriquée par source/build.py :
+// on ne modifie que la source.
+//
+// 1) Réseau d'abord (toujours la dernière version en ligne), copie locale pour jouer hors connexion.
+// 2) Rappel du matin : quand le signal du matin arrive, il affiche la notification. Le texte est écrit ici, sur le
+//    téléphone, à partir de la partie (que le jeu range dans la réserve "qb-notif") et de sage.json.
+const C="qb-__BUILD__",NOTIF="qb-notif",F=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png","badge.png"];
+self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:"reload"})))))});
+self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x!==NOTIF).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
+self.addEventListener("fetch",e=>{const u=new URL(e.request.url);if(e.request.method!=="GET"||u.origin!==location.origin||/(sage|version)\.json$/.test(u.pathname))return;
+  e.respondWith(fetch(e.request,{cache:"no-cache"}).then(r=>{if(r.ok){const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp)).catch(()=>{})}return r}).catch(()=>caches.match(e.request,{ignoreSearch:true})))});
+
+/* ---------- rappel du matin ---------- */
+const MOIS=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+const SECOURS={titre:"La Quête du Bâtisseur",texte:"Le sage du Val t'attend : ouvre ton jeu pour voir ton action du jour."};
+const normId=v=>{v=String(v);return/^d\ds\d+$/.test(v)||v[0]==="c"?v:"c"+v};
+const lireJson=nom=>caches.open(NOTIF).then(c=>c.match(nom)).then(r=>r?r.json():null).catch(()=>null);
+const garderJson=(nom,o)=>caches.open(NOTIF).then(c=>c.put(nom,new Response(JSON.stringify(o),{headers:{"content-type":"application/json"}}))).catch(()=>{});
+// sage.json : ce que la conversation a déjà validé, même si le jeu n'a pas été rouvert depuis (quatre secondes au plus)
+const lireSage=()=>Promise.race([fetch("sage.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null),new Promise(f=>setTimeout(()=>f(null),4000))]).catch(()=>null);
+// une action trop longue pour une notification : on garde la consigne, pas l'exemple qui suit
+const court=t=>{t=String(t||"").trim();const k=t.indexOf(' : "');if(k>20)t=t.slice(0,k)+".";
+  if(t.length>170){const c=t.slice(0,170),p=c.lastIndexOf(". ");t=p>60?c.slice(0,p+1):c.slice(0,c.lastIndexOf(" "))+"…"}return t};
+const minus=t=>t?t.charAt(0).toLocaleLowerCase("fr")+t.slice(1):t;
+const nb=(n,un,des)=>n+" "+(n>1?des:un);
+
+// Le texte du rappel. e : la partie rangée par le jeu ; sage : sage.json (ou rien) ; avant : le rappel précédent (ou rien) ; t : maintenant.
+function composer(e,sage,avant,t){
+  const faits=new Set((sage&&Array.isArray(sage.faits)?sage.faits:[]).map(normId));
+  const tx=sage&&sage.textes&&typeof sage.textes==="object"&&!Array.isArray(sage.textes)?sage.textes:{};
+  const refus=Math.max(+e.refus||0,Math.floor(+(sage&&sage.refus)||0));
+  const reste=(Array.isArray(e.file)?e.file:[]).filter(x=>x&&!faits.has(x.id));
+  const tot=Array.isArray(e.tot)?e.tot:[],n=tot.reduce((a,b)=>a+(+b||0),0)-reste.length,etat={n,refus};
+  // ce qui a changé depuis le rappel précédent : une victoire se fête, un long silence se dit
+  let bilan="";
+  if(avant){const dn=n-(+avant.n||0),dr=refus-(+avant.refus||0);
+    if(dn>0||dr>0)bilan="Bien joué : "+[dn>0?nb(dn,"épreuve vaincue","épreuves vaincues"):"",dr>0?dr+" refus de plus":""].filter(Boolean).join(" et ")+".";
+    else{const j=Math.floor((t-(+avant.t||t))/864e5);if(j>=2)bilan="Rien de nouveau depuis "+j+" jours."}}
+  if(!reste.length)return{titre:"Chapitre 1 terminé",texte:(bilan?bilan+"\n":"")+"Toutes les épreuves sont vaincues. Viens voir le sage du Val.",etat};
+  // l'épreuve du jour : la première qui reste dans le donjon en cours ; le gardien en dernier ; un troll des refus seulement s'il ne reste que lui
+  const d=reste[0].d,ici=reste.filter(x=>x.d===d),ord=ici.filter(x=>!x.b),p=ord.length?(ord.find(x=>!(x.need>refus))||ord[0]):ici[0];
+  const o=tx[p.id]||{},nom=o.nom?String(o.nom).slice(0,48):String(p.nom||"Une épreuve"),action=court(o.action?String(o.action).slice(0,240):p.txt);
+  const lieu=(Array.isArray(e.dj)&&e.dj[d])||"Donjon "+(d+1),td=+tot[d]||ici.length,fd=td-ici.length;
+  let suivi=lieu+" : "+nb(fd,"épreuve","épreuves")+" sur "+td+". "+refus+" refus sur 20.";
+  if(+e.fin){const fin=new Date(+e.fin);suivi+=" "+nb(Math.max(0,Math.ceil((+e.fin-t)/864e5)),"jour","jours")+" avant le "+fin.getDate()+" "+MOIS[fin.getMonth()]+"."}
+  return{titre:nom,texte:[bilan,"Aujourd'hui : "+minus(action),suivi].filter(Boolean).join("\n"),etat}}
+
+self.addEventListener("push",e=>{let m={};try{m=e.data?e.data.json():{}}catch(x){m={}}
+  e.waitUntil((async()=>{
+    // quoi qu'il arrive, une notification s'affiche (le téléphone l'exige) : au pire, le texte de secours
+    let titre=String(m.titre||SECOURS.titre),texte=String(m.texte||SECOURS.texte),muet=false;const essai=m.genre==="essai";
+    try{const etat=await lireJson("etat.json");
+      if(etat&&Array.isArray(etat.file)){const[sage,avant]=await Promise.all([lireSage(),lireJson("rappel.json")]),t=Date.now(),r=composer(etat,sage,avant,t);titre=r.titre;texte=r.texte;
+        if(!essai){
+          // le même rappel arrivé deux fois : on le réaffiche tel quel, sans sonner
+          if(avant&&m.jour&&avant.j===m.jour){muet=true;if(avant.titre&&avant.texte){titre=avant.titre;texte=avant.texte}}
+          else await garderJson("rappel.json",{n:r.etat.n,refus:r.etat.refus,t:!avant||r.etat.n!==+avant.n||r.etat.refus!==+avant.refus?t:(+avant.t||t),j:String(m.jour||""),titre,texte})}}}
+    catch(x){}
+    await self.registration.showNotification(titre,{body:texte,icon:"icon-192.png",badge:"badge.png",lang:"fr",tag:essai?"essai":"rappel",renotify:!muet,data:{genre:essai?"essai":"rappel"}})})())});
+
+// toucher la notification ouvre le jeu (ou le remet devant), qui redit alors l'action du jour
+self.addEventListener("notificationclick",e=>{e.notification.close();
+  e.waitUntil((async()=>{const fen=await self.clients.matchAll({type:"window",includeUncontrolled:true}),f=fen.find(c=>c.url.indexOf(self.registration.scope)===0);
+    if(f){try{await f.focus()}catch(x){}f.postMessage({qb:"rappel"});return}
+    await self.clients.openWindow(self.registration.scope+"?rappel=1")})())});

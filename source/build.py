@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Assemble le jeu : source/*.html + source/*.js -> index.html, sw.js et version.json à la racine du dépôt.
+(source/sw.js n'entre pas dans la page : il devient sw.js, à la racine.)
 
 À lancer après toute modification du code :  python3 source/build.py
 (Inutile quand on ne change que sage.json.)
@@ -16,23 +17,21 @@ page = page.replace("__BUILD__", build)
 (root / "index.html").write_text(page, encoding="utf-8")
 (root / "version.json").write_text(json.dumps({"build": build}) + "\n", encoding="utf-8")
 
-# Service worker : réseau d'abord (toujours la dernière version en ligne), copie locale pour jouer hors connexion.
-(root / "sw.js").write_text(
-    'const C="qb-' + build + '",F=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png"];\n'
-    'self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:"reload"})))))});\n'
-    'self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));\n'
-    'self.addEventListener("fetch",e=>{const u=new URL(e.request.url);if(e.request.method!=="GET"||u.origin!==location.origin||/(sage|version)\\.json$/.test(u.pathname))return;\n'
-    '  e.respondWith(fetch(e.request,{cache:"no-cache"}).then(r=>{if(r.ok){const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp)).catch(()=>{})}return r}).catch(()=>caches.match(e.request,{ignoreSearch:true})))});\n',
-    encoding="utf-8")
+# Service worker : réseau d'abord (toujours la dernière version en ligne), copie locale pour jouer hors connexion,
+# et affichage du rappel du matin. Sa source est source/sw.js : seul le numéro de version y est inscrit ici.
+sw = (src / "sw.js").read_text(encoding="utf-8")
+assert sw.count("__BUILD__") == 1, "le repère de version doit apparaître une seule fois dans source/sw.js"
+(root / "sw.js").write_text(sw.replace("__BUILD__", build), encoding="utf-8")
 
 # Vérifie la syntaxe du script si node est disponible.
 js = re.findall(r"<script>(.*?)</script>", page, re.S)[0]
 tmp = root / ".verif.js"
-tmp.write_text(js, encoding="utf-8")
 try:
-    r = subprocess.run(["node", "--check", str(tmp)], capture_output=True, text=True)
-    if r.returncode:
-        sys.exit("ERREUR de syntaxe :\n" + r.stderr)
+    for nom, code in (("le jeu", js), ("sw.js", (root / "sw.js").read_text(encoding="utf-8"))):
+        tmp.write_text(code, encoding="utf-8")
+        r = subprocess.run(["node", "--check", str(tmp)], capture_output=True, text=True)
+        if r.returncode:
+            sys.exit("ERREUR de syntaxe dans " + nom + " :\n" + r.stderr)
     print("syntaxe OK")
 except FileNotFoundError:
     print("node absent : syntaxe non vérifiée")

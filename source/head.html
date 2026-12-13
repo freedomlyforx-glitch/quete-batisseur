@@ -23,7 +23,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--nuit)}
 body{font:17px/1.4 Nunito,system-ui,sans-serif;color:#fff;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
 [hidden]{display:none!important}
 button{font:700 16px/1.1 var(--px);color:#fff;border:0;cursor:pointer;touch-action:manipulation}
-button:focus-visible,textarea:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--or);outline-offset:2px}
 #app{position:fixed;inset:0;overflow:hidden;background:var(--nuit);touch-action:none}
 .lay{position:absolute;left:0;top:0;display:block}
 #cv{image-rendering:pixelated}
@@ -114,6 +114,11 @@ button:focus-visible,textarea:focus-visible{outline:3px solid var(--or);outline-
 .m{padding:9px 12px;border-radius:12px;max-width:90%;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
 .m.u{justify-self:end;background:var(--or);color:#2b1a0a}
 .m.a{justify-self:start;background:rgba(255,255,255,.13)}
+.m b{display:block;font:700 15px/1.2 var(--px);color:var(--or);margin-bottom:3px}
+.code{display:block;width:100%;margin:0 0 4px;padding:12px;border:2px solid rgba(238,240,255,.78);border-radius:10px;background:rgba(8,6,20,.6);color:#fff;font:700 20px/1.2 var(--px);letter-spacing:2px;text-align:center;-webkit-user-select:text;user-select:text;touch-action:manipulation}
+.code::placeholder{color:#aab2e8;letter-spacing:0;font-weight:500}
+.acts button:disabled{opacity:.55}
+#nf .chapt{margin-top:6px}
 #toast{position:absolute;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translate(-50%,-160%);width:max-content;max-width:92%;padding:9px 16px;font-size:17px;z-index:11;transition:transform .3s;text-align:center;pointer-events:none}
 #toast.on{transform:translate(-50%,0)}
 </style>

@@ -73,12 +73,26 @@ Fonctionnement : dans un donjon, les épreuves se battent dans l'ordre que le jo
 
 Le bouton "Copier mon état" de la fiche du sage produit une ligne "État de mon jeu..." avec son niveau, ses refus et les identifiants vaincus sur son téléphone. Ajoute alors à `faits` ceux qui manquent, et monte `refus` si son compteur est plus haut.
 
+## Le rappel du matin (notification sur le téléphone)
+
+Dans la fiche du sage, le joueur peut activer une notification par jour, entre 8 h et 9 h : le nom de l'épreuve du jour, son action, puis où il en est (donjon, refus, jours restants).
+
+- Le texte est écrit sur le téléphone, par `sw.js` (fonction `composer` de `source/sw.js`). Il part de la partie que le jeu range dans la réserve `qb-notif` (`notifSync()` dans `source/main.js`) et de `sage.json` : une épreuve ajoutée à `faits`, un `refus` de plus ou un texte précisé dans `textes` comptent dès le rappel suivant, même si le jeu n'a pas été rouvert. Une épreuve ajoutée dans `monstres`, elle, n'entre dans le rappel qu'après une ouverture du jeu.
+- Pour que le rappel se lise bien, l'`action` d'une épreuve commence par un verbe à l'impératif et tient en une phrase courte ("Rappelle l'agence jeudi matin.").
+- Un site sans serveur ne peut pas envoyer de notification : l'envoi passe par un petit service à part, dont l'adresse est dans `source/main.js` (`NF.url`) et dont le code vit dans un autre dépôt, privé. Il ne reçoit que l'adresse de notification du téléphone, après un code que le joueur tape une seule fois, et n'envoie qu'un signal "c'est le matin" avec un texte de secours. Le code n'est écrit nulle part dans ce dépôt, et ne doit jamais l'être.
+- Le rappel ne valide rien : comme le reste du jeu, il ne fait que dire ce qui reste à faire.
+
 ## Modifier le jeu lui-même
 
 Les sources sont dans `source/` :
 - `head.html` : la page et les styles
 - `art.js` : les dessins (personnages, monstres, décors, fonds de combat)
 - `world.js` : les données (`DJ`, les étapes), la carte du monde, les donjons
-- `main.js` : le son, le moteur, les combats, le carnet, le lien avec `sage.json`
+- `main.js` : le son, le moteur, les combats, le carnet, le lien avec `sage.json`, le réglage du rappel du matin
+- `sw.js` : le programme d'arrière-plan du téléphone (jeu hors connexion, affichage du rappel du matin)
 
-Après une modification, lance `python3 source/build.py` : il régénère `index.html`, `sw.js` et `version.json`. Envoie ensuite tous les fichiers. Ne modifie jamais `index.html` à la main. Garde les identifiants des étapes stables : la progression du joueur est enregistrée sur son téléphone (clé `jeu/v2`). Le téléphone prend la nouvelle version au lancement suivant.
+Après une modification, lance `python3 source/build.py` : il régénère `index.html`, `sw.js` et `version.json` à la racine. Envoie ensuite tous les fichiers. Ne modifie jamais à la main `index.html` ni le `sw.js` de la racine. Garde les identifiants des étapes stables : la progression du joueur est enregistrée sur son téléphone (clé `jeu/v2`). Le téléphone prend la nouvelle version au lancement suivant.
+
+Avant d'envoyer un changement du code, lance les essais (ils ne font rien partir vers un vrai téléphone) :
+- `node source/essais/essai_sw.mjs` : le texte du rappel, cas par cas
+- `node source/essais/essai_page.mjs` : le jeu entier dans un navigateur sans écran (réglages en tête du fichier)
