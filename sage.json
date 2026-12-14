@@ -1,10 +1,13 @@
 {
   "message": {
-    "id": "m2",
-    "texte": "Bâtisseur, l'énigme de l'accroche est résolue : ta phrase tient debout et tu l'as dite à voix haute. Ne la polis plus. C'est devant une vraie personne qu'elle prendra sa force. Dans la Grotte, le crapaud du fournisseur t'attend. Ton action du jour, en moins de dix minutes : appelle Calipage, dis ta phrase telle quelle et demande dix minutes cette semaine."
+    "id": "m3",
+    "texte": "Bâtisseur, tu as osé. Tu as trouvé ta troisième porte, le cabinet de kiné, et tu l'as poussée malgré la peur. Le loup des voisins est tombé, et tu repars avec une adresse pour écrire. Ton action du jour, en moins de dix minutes : envoie ton mail au cabinet ce soir, pendant qu'il se souvient de toi."
   },
   "refus": 0,
-  "faits": ["d0s0"],
+  "faits": ["d0s0", "d0s3", "d0s4"],
   "monstres": [],
-  "textes": {}
+  "textes": {
+    "d0s3": {"nom": "L'énigme de la troisième porte", "action": "Trouve la troisième entreprise : le cabinet de kiné."},
+    "d0s4": {"nom": "Le loup du cabinet", "action": "Parle de ton activité au cabinet de kiné."}
+  }
 }
