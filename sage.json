@@ -1,10 +1,10 @@
 {
   "message": {
-    "id": "m1",
-    "texte": "Ton jeu est maintenant relié à ta conversation Claude. Raconte-moi là-bas ce que tu as fait, et ton aventure avancera ici."
+    "id": "m2",
+    "texte": "Bâtisseur, l'énigme de l'accroche est résolue : ta phrase tient debout et tu l'as dite à voix haute. Ne la polis plus. C'est devant une vraie personne qu'elle prendra sa force. Dans la Grotte, le crapaud du fournisseur t'attend. Ton action du jour, en moins de dix minutes : appelle Calipage, dis ta phrase telle quelle et demande dix minutes cette semaine."
   },
   "refus": 0,
-  "faits": [],
+  "faits": ["d0s0"],
   "monstres": [],
   "textes": {}
 }
