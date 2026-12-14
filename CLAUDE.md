@@ -69,6 +69,10 @@ Donjon 4, Le Château du Premier Trésor
 
 Fonctionnement : dans un donjon, les épreuves se battent dans l'ordre que le joueur veut. Le gardien reste derrière un sceau tant qu'il reste une épreuve. Quand tout est vaincu, le joueur ouvre lui-même le coffre dans le jeu (150 XP), et le donjon suivant s'ouvre. Le joueur peut aussi vaincre un monstre directement dans le jeu.
 
+## La Pierre du Cap
+
+Au milieu du village, sous le sage, une pierre gravée rappelle le cap de la quête. Ses textes sont dans `PIERRE` (`source/world.js`), une page par phrase, sans aucun chiffre. Le joueur la lit en marchant contre elle.
+
 ## Ce que le joueur peut coller dans la conversation
 
 Le bouton "Copier mon état" de la fiche du sage produit une ligne "État de mon jeu..." avec son niveau, ses refus et les identifiants vaincus sur son téléphone. Ajoute alors à `faits` ceux qui manquent, et monte `refus` si son compteur est plus haut.

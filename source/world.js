@@ -76,6 +76,15 @@ const YO=3,OW0=[
 "^Trr====.........~~~~......TT^",
 "^TTrrr.T...T......T...T..TTTT^",
 "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^"],MTN="^".repeat(30),OW=[...Array(YO).fill(MTN),...OW0,...Array(9).fill(MTN)],SPAWN=[13,26+YO];
+// Textes de la Pierre du Cap, au milieu du village : le cap de la quête, à relire les jours de doute.
+const PIERRE=["Gravé dans la pierre : ton cap.",
+  "Cette quête est un essai. Tu lances une seconde entreprise à côté de ton magasin, qui continue de tourner.",
+  "Premier but : qu'elle rapporte assez pour que quelqu'un te remplace au magasin une partie de la semaine. Alors, tu n'y es plus qu'à mi-temps.",
+  "Ensuite, tu choisis. Si elle te plaît, tu fonces, et tu peux même quitter le magasin. Sinon, tu restes moitié magasin, moitié entreprise.",
+  "Et si elle ne te plaît pas, ou si elle met trop longtemps à te payer, tu arrêtes. Rien ne t'engage : ton magasin est toujours là.",
+  "Tu ne perds rien à essayer. Avance une porte à la fois."];
+const sPierre=()=>memo("pierre",()=>{const p=Pix(14,22);p.r(1,18,12,4,"#5a5068").r(3,3,8,16,"#9a94a8").r(4,1,6,3,"#9a94a8").r(3,3,1,16,"#bdb8c8").r(10,3,1,16,"#6e6880")
+  .r(5,6,4,1,"#ffd24a").r(5,9,4,1,"#4c4660").r(5,11,3,1,"#4c4660").r(5,13,4,1,"#4c4660").r(5,15,2,1,"#4c4660").r(6,1,2,1,"#ffe9a0").r(0,20,14,2,"#3a3048");return p.ol().cv()});
 const OBJ=[{k:"shop",x:9,y:22,w:3,h:3,door:[10,24]},{k:"hut",x:15,y:22,w:3,h:3,door:[16,24]},{k:"dj",i:0,x:3,y:28,w:3,h:3,door:[4,30]},{k:"dj",i:1,x:5,y:6,w:3,h:2,door:[6,7]},{k:"dj",i:2,x:23,y:17,w:3,h:2,door:[24,18]},{k:"dj",i:3,x:20,y:3,w:5,h:3,door:[22,5]}].map(o=>Object.assign(o,{y:o.y+YO,door:[o.door[0],o.door[1]+YO]}));
 const LP={shop:[[15,40,"255,214,140",22],[40,40,"255,214,140",22]],hut:[[36,40,"255,214,140",30]],d0:[[9,42,"95,224,230",24],[45,42,"95,224,230",24]],d1:[[27,48,"255,214,140",30]],d2:[[27,17,"180,255,154",34]],d3:[[43,32,"255,214,140",26],[14,42,"255,214,140",20],[72,42,"255,214,140",20]]};
 const kindOf=c=>c==="="?"p":c==="V"?"b":c==="r"?"r":c==="~"?"a":c==="u"?"u":c==="w"||c==="D"?"w":c==="^"?"m":"g";
@@ -84,6 +93,8 @@ function buildWorld(){const H=OW.length,W=OW[0].length,m={kind:"ow",w:W,h:H,acto
   OBJ.forEach(o=>{for(let y=o.y;y<o.y+o.h;y++)for(let x=o.x;x<o.x+o.w;x++)m.trig[x+","+y]={block:1,fn:()=>bumpObj(o),o}});
   m.solid=(x,y)=>x<0||y<0||x>=W||y>=H||"TPD^oL~u".includes(ch(x,y))||!!m.trig[x+","+y];
   m.actors.push({x:14,y:24+YO,spr:SAGE,solid:1,kind:"npc",bob:1,bump:()=>openSage()});
+  // La Pierre du Cap, sur la place du village : pourquoi cette quête (textes dans PIERRE)
+  m.actors.push({x:13,y:27+YO,spr:sPierre(),solid:1,kind:"sign",bump:()=>say(PIERRE.map(t=>({who:"La Pierre du Cap",txt:t})))});
   const ground=mk(W*T,H*T),over=mk(W*T,H*T),g=ground.getContext("2d"),o=over.getContext("2d");
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=ch(x,y),k=kindOf(c),X=x*T,Y=y*T;
     if(k==="g")grassT(g,X,Y,x,y,0,c==="f");else if(k==="w")grassT(g,X,Y,x,y,1);else if(k==="p")pathT(g,X,Y,x,y);else if(k==="r")rockT(g,X,Y,x,y);else if(k==="m")mtnT(g,X,Y,x,y);
