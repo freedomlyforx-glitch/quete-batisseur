@@ -1,13 +1,33 @@
 {
   "message": {
-    "id": "m3",
-    "texte": "Bâtisseur, tu as osé. Tu as trouvé ta troisième porte, le cabinet de kiné, et tu l'as poussée malgré la peur. Le loup des voisins est tombé, et tu repars avec une adresse pour écrire. Ton action du jour, en moins de dix minutes : envoie ton mail au cabinet ce soir, pendant qu'il se souvient de toi."
+    "id": "m4",
+    "texte": "Bâtisseur, ton premier message est parti, le soir même, comme un vrai marchand. Le corbeau messager est tombé en chemin. Laisse la réponse venir à son rythme. Demain, le gobelin de la porte voisine t'attend. Ton action : à 9 h 45, pousse la porte de Camif Habitat et dis ta phrase."
   },
   "refus": 0,
-  "faits": ["d0s0", "d0s3", "d0s4"],
-  "monstres": [],
+  "faits": [
+    "d0s0",
+    "d0s3",
+    "d0s4",
+    "c1"
+  ],
+  "monstres": [
+    {
+      "id": "c1",
+      "donjon": 1,
+      "type": "monstre",
+      "nom": "Le corbeau messager",
+      "action": "Envoie le mail promis au cabinet de kiné.",
+      "allure": "corbeau"
+    }
+  ],
   "textes": {
-    "d0s3": {"nom": "L'énigme de la troisième porte", "action": "Trouve la troisième entreprise : le cabinet de kiné."},
-    "d0s4": {"nom": "Le loup du cabinet", "action": "Parle de ton activité au cabinet de kiné."}
+    "d0s3": {
+      "nom": "L'énigme de la troisième porte",
+      "action": "Trouve la troisième entreprise : le cabinet de kiné."
+    },
+    "d0s4": {
+      "nom": "Le loup du cabinet",
+      "action": "Parle de ton activité au cabinet de kiné."
+    }
   }
 }
