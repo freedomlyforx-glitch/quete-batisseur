@@ -1,7 +1,7 @@
 {
   "message": {
-    "id": "m5",
-    "texte": "Bâtisseur, la nuée des berceaux est vaincue : ton message est parti vers la micro-crèche voisine. Deux portes frappées en deux jours, la peur recule. Il reste le gobelin de la porte voisine et le crapaud du fournisseur. Ton action : cet après-midi, repasse chez Camif Habitat et dis ta phrase."
+    "id": "m6",
+    "texte": "Bâtisseur, tu n'as pas attendu la porte : tu as abordé ton expert-comptable de toi-même, et il a ri, puis écouté. La gargouille des comptes est tombée. Le corbeau du cabinet garde encore le chemin : un mail suffit pour le vaincre. Ton action : envoie maintenant ton mail à ton expert-comptable pour fixer l'audit de trente minutes."
   },
   "refus": 0,
   "faits": [
@@ -9,7 +9,8 @@
     "d0s3",
     "d0s4",
     "c1",
-    "c2"
+    "c2",
+    "c3"
   ],
   "monstres": [
     {
@@ -27,6 +28,22 @@
       "nom": "La nuée des berceaux",
       "action": "Envoie le mail de présentation à la micro-crèche voisine.",
       "allure": "nuee"
+    },
+    {
+      "id": "c3",
+      "donjon": 1,
+      "type": "monstre",
+      "nom": "La gargouille des comptes",
+      "action": "Parle de ton activité à ton expert-comptable.",
+      "allure": "gargouille"
+    },
+    {
+      "id": "c4",
+      "donjon": 1,
+      "type": "monstre",
+      "nom": "Le corbeau du cabinet",
+      "action": "Envoie à ton expert-comptable le mail qui propose l'audit de trente minutes.",
+      "allure": "corbeau"
     }
   ],
   "textes": {
