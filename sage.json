@@ -1,14 +1,15 @@
 {
   "message": {
-    "id": "m4",
-    "texte": "Bâtisseur, ton premier message est parti, le soir même, comme un vrai marchand. Le corbeau messager est tombé en chemin. Laisse la réponse venir à son rythme. Demain, le gobelin de la porte voisine t'attend. Ton action : à 9 h 45, pousse la porte de Camif Habitat et dis ta phrase."
+    "id": "m5",
+    "texte": "Bâtisseur, la nuée des berceaux est vaincue : ton message est parti vers la micro-crèche voisine. Deux portes frappées en deux jours, la peur recule. Il reste le gobelin de la porte voisine et le crapaud du fournisseur. Ton action : cet après-midi, repasse chez Camif Habitat et dis ta phrase."
   },
   "refus": 0,
   "faits": [
     "d0s0",
     "d0s3",
     "d0s4",
-    "c1"
+    "c1",
+    "c2"
   ],
   "monstres": [
     {
@@ -18,6 +19,14 @@
       "nom": "Le corbeau messager",
       "action": "Envoie le mail promis au cabinet de kiné.",
       "allure": "corbeau"
+    },
+    {
+      "id": "c2",
+      "donjon": 1,
+      "type": "monstre",
+      "nom": "La nuée des berceaux",
+      "action": "Envoie le mail de présentation à la micro-crèche voisine.",
+      "allure": "nuee"
     }
   ],
   "textes": {
