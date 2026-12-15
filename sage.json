@@ -1,7 +1,7 @@
 {
   "message": {
-    "id": "m6",
-    "texte": "Bâtisseur, tu n'as pas attendu la porte : tu as abordé ton expert-comptable de toi-même, et il a ri, puis écouté. La gargouille des comptes est tombée. Le corbeau du cabinet garde encore le chemin : un mail suffit pour le vaincre. Ton action : envoie maintenant ton mail à ton expert-comptable pour fixer l'audit de trente minutes."
+    "id": "m7",
+    "texte": "Bâtisseur, le corbeau du cabinet est tombé : ton mail est parti vers ton expert-comptable. Quatre messages lancés en deux jours, et tu parles de confidentialité avec assurance. Il reste deux gardes dans la grotte : le gobelin de la porte voisine et le crapaud du fournisseur. Ton action : cet après-midi, repasse chez Camif Habitat et dis ta phrase."
   },
   "refus": 0,
   "faits": [
@@ -10,7 +10,8 @@
     "d0s4",
     "c1",
     "c2",
-    "c3"
+    "c3",
+    "c4"
   ],
   "monstres": [
     {
