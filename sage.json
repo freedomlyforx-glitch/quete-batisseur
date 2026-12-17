@@ -1,7 +1,7 @@
 {
   "message": {
-    "id": "m7",
-    "texte": "Bâtisseur, le corbeau du cabinet est tombé : ton mail est parti vers ton expert-comptable. Quatre messages lancés en deux jours, et tu parles de confidentialité avec assurance. Il reste deux gardes dans la grotte : le gobelin de la porte voisine et le crapaud du fournisseur. Ton action : cet après-midi, repasse chez Camif Habitat et dis ta phrase."
+    "id": "m8",
+    "texte": "Ta bannière a un nom, et ce nom est à toi. L'énigme du nom est vaincue. Un nom ne vaut rien tant que personne ne l'entend : aujourd'hui, montre ta page à une personne et demande-lui ce qu'elle a compris."
   },
   "refus": 0,
   "faits": [
@@ -11,7 +11,8 @@
     "c1",
     "c2",
     "c3",
-    "c4"
+    "c4",
+    "d1s1"
   ],
   "monstres": [
     {
