@@ -1,7 +1,7 @@
 {
   "message": {
-    "id": "m9",
-    "texte": "Ta page brille aux yeux de tous : la gargouille de la page est vaincue. Mais une vitrine n'appelle personne toute seule. Aujourd'hui, envoie ton message à Calipage, avec l'adresse de ta page. Un court message, et le crapaud du fournisseur tombe."
+    "id": "m10",
+    "texte": "Le crapaud du fournisseur est vaincu ! Ta page brille, ton message est parti, et la grotte n'a presque plus de secrets : il reste le gobelin de Camif Habitat, puis le Spectre du Jugement, qui garde le premier rendez-vous. Ne guette pas la réponse, elle viendra en son temps. Ton action aujourd'hui : envoie un message d'essai à ta nouvelle boîte et vérifie qu'il arrive."
   },
   "refus": 0,
   "faits": [
@@ -13,7 +13,8 @@
     "c3",
     "c4",
     "d1s1",
-    "d1s2"
+    "d1s2",
+    "d0s2"
   ],
   "monstres": [
     {
