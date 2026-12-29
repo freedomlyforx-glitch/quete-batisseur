@@ -1,7 +1,7 @@
 {
   "message": {
-    "id": "m8",
-    "texte": "Ta bannière a un nom, et ce nom est à toi. L'énigme du nom est vaincue. Un nom ne vaut rien tant que personne ne l'entend : aujourd'hui, montre ta page à une personne et demande-lui ce qu'elle a compris."
+    "id": "m9",
+    "texte": "Ta page brille aux yeux de tous : la gargouille de la page est vaincue. Mais une vitrine n'appelle personne toute seule. Aujourd'hui, envoie ton message à Calipage, avec l'adresse de ta page. Un court message, et le crapaud du fournisseur tombe."
   },
   "refus": 0,
   "faits": [
@@ -12,7 +12,8 @@
     "c2",
     "c3",
     "c4",
-    "d1s1"
+    "d1s1",
+    "d1s2"
   ],
   "monstres": [
     {
