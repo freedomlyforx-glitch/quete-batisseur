@@ -1,7 +1,7 @@
 {
   "message": {
-    "id": "m10",
-    "texte": "Le crapaud du fournisseur est vaincu ! Ta page brille, ton message est parti, et la grotte n'a presque plus de secrets : il reste le gobelin de Camif Habitat, puis le Spectre du Jugement, qui garde le premier rendez-vous. Ne guette pas la réponse, elle viendra en son temps. Ton action aujourd'hui : envoie un message d'essai à ta nouvelle boîte et vérifie qu'il arrive."
+    "id": "m11",
+    "texte": "Ouvre grand les yeux, bâtisseur : le Val s'est paré de ses plus belles couleurs, et mes paroles se lisent enfin sans effort. Mais le gobelin de la porte voisine, lui, n'a pas bougé. Un oui te rapproche du premier rendez-vous, un non te donne un refus de plus : dans les deux cas, tu gagnes. Ton action aujourd'hui : pousse la porte de Camif Habitat et demande dix minutes."
   },
   "refus": 0,
   "faits": [

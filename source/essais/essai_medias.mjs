@@ -24,9 +24,10 @@ let ok = 0, ko = 0;
 const verifie = (nom, cond, detail = '') => { if (cond) { ok++; console.log('  OK   ' + nom); } else { ko++; console.log('  ÉCHEC ' + nom + (detail ? ' : ' + detail : '')); } };
 
 // ── le jeu, servi en local sous la même fin d'adresse qu'en ligne ──
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.mp3': 'audio/mpeg' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' };
 const servis = [];   // les images et musiques réellement envoyées par le serveur
-let sage = null;
+// remplace sage.json : une partie neuve au départ, pour que l'essai ne dépende pas de l'avancée du joueur
+let sage = { refus: 0, faits: [], monstres: [], textes: {} };
 const serveur = http.createServer(async (req, rep) => {
   const u = new URL(req.url, 'http://localhost');
   if (!u.pathname.startsWith('/quete-batisseur/')) { rep.writeHead(404).end(); return; }
@@ -34,7 +35,7 @@ const serveur = http.createServer(async (req, rep) => {
   if (f === 'sage.json' && sage) { rep.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(sage)); return; }
   try {
     const corps = await readFile(path.join(RACINE, path.normalize(f).replace(/^(\.\.[/\\])+/, '')));
-    if (/^(img|musique)\//.test(f)) servis.push(f);
+    if (/^(img|musique|police)\//.test(f)) servis.push(f);
     rep.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }).end(corps);
   } catch (e) { rep.writeHead(404).end(); }
 });
@@ -45,7 +46,6 @@ const navigateur = await chromium.launch({ executablePath: NAVIGATEUR, headless:
 const erreurs = [];
 async function telephone(options = {}) {
   const c = await navigateur.newContext(Object.assign({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'fr-FR', serviceWorkers: 'allow', reducedMotion: 'reduce' }, options));
-  await c.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   const p = await c.newPage();
   p.on('pageerror', e => erreurs.push(String(e)));
   p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) erreurs.push(m.text()); });
@@ -126,10 +126,10 @@ verifie('puis celle du donjon revient', await joue(p, 'donjon'), JSON.stringify(
 console.log('\n3. Au lancement suivant, rien n\'est retéléchargé');
 const garde = await p.evaluate(async () => (await (await caches.open('qb-medias')).keys()).map(q => new URL(q.url).pathname.split('/quete-batisseur/')[1] + new URL(q.url).search));
 const liste = await p.evaluate(() => window.__qb.MEDIA);
-verifie('les images et les cinq musiques sont rangées sur le téléphone, avec leur empreinte', Object.keys(liste).every(k => garde.includes(k + '?h=' + liste[k])) && garde.length === Object.keys(liste).length, garde.length + ' sur ' + Object.keys(liste).length);
+verifie('les images, les polices et les cinq musiques sont rangées sur le téléphone, avec leur empreinte', Object.keys(liste).every(k => garde.includes(k + '?h=' + liste[k])) && garde.length === Object.keys(liste).length, garde.length + ' sur ' + Object.keys(liste).length + ' ; manquent : ' + Object.keys(liste).filter(k => !garde.includes(k + '?h=' + liste[k])).join() + ' ; en trop : ' + garde.filter(g => !Object.keys(liste).some(k => k + '?h=' + liste[k] === g)).join());
 servis.length = 0;
 await p.reload(); await lance(p); await imagesPretes(p); await joue(p, 'donjon');
-verifie('au lancement suivant, aucune image ni musique n\'est redemandée au réseau', servis.length === 0, servis.join());
+verifie('au lancement suivant, aucune image, police ou musique n\'est redemandée au réseau', servis.length === 0, servis.join());
 await c.setOffline(true);
 await p.reload(); await lance(p);
 const horsLigne = await imagesPretes(p) && await joue(p, 'donjon');
@@ -157,12 +157,12 @@ verifie('et le combat va jusqu\'à la victoire', await p.evaluate(() => !!window
 await c.close();
 
 // ═══ 5. Petit écran ═══
-console.log('\n5. Un écran trop petit pour les grandes images');
+console.log('\n5. Un très petit écran');
 ({ c, p } = await telephone({ viewport: { width: 320, height: 480 }, serviceWorkers: 'block' }));
 await p.goto(JEU); await lance(p); await imagesPretes(p);
 await combat(p, 3, 3);
-b = await p.evaluate(() => { const B = window.__qb.B; return { beau: B.beau, large: B.mon.width, ecran: document.getElementById('cv').width }; });
-verifie('le jeu garde ses petits dessins plutôt que de couper le dragon', b.beau === false && b.large < b.ecran * .7, JSON.stringify(b));
+b = await p.evaluate(() => { const B = window.__qb.B, L = document.getElementById('app').clientWidth / 2; return { beau: B.beau, tient: (B.mon.width + B.h0.width) * B.ech - 16 <= L, haut: B.mon.height * B.ech <= B.fy }; });
+verifie('le dragon et le héros rapetissent ensemble pour tenir dans l\'écran', b.beau && b.tient && b.haut, JSON.stringify(b));
 if (CAPTURES) await p.screenshot({ path: path.join(CAPTURES, 'petit-ecran.png') });
 await c.close();
 

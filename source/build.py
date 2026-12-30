@@ -11,16 +11,18 @@ src = pathlib.Path(__file__).resolve().parent
 root = src.parent
 build = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d-%H%M%S")
 
-# Images (img/*.png) et musiques (musique/*.mp3) : chacune est inscrite avec l'empreinte de son contenu. Le jeu la
+# Images (img/*.webp), musiques (musique/*.mp3) et polices (police/*.woff2) : chacune est inscrite avec l'empreinte de son contenu. Le jeu la
 # demande avec cette empreinte dans l'adresse, et le téléphone la garde tant qu'elle ne change pas : remplacer un
 # fichier suffit, il sera retéléchargé tout seul ; les autres ne le sont pas.
 medias = {d + "/" + f.name: hashlib.sha1(f.read_bytes()).hexdigest()[:10]
-          for d, ext in (("img", "*.png"), ("musique", "*.mp3")) for f in sorted((root / d).glob(ext))}
+          for d, ext in (("img", "*.webp"), ("musique", "*.mp3"), ("police", "*.woff2")) for f in sorted((root / d).glob(ext))}
 liste = json.dumps(medias, separators=(",", ":"), ensure_ascii=False)
 
-page = "".join((src / n).read_text(encoding="utf-8") for n in ("head.html", "art.js", "world.js", "main.js", "tail.html"))
+page = "".join((src / n).read_text(encoding="utf-8") for n in ("head.html", "art.js", "hd.js", "world.js", "main.js", "tail.html"))
 assert page.count("__BUILD__") == 1, "le repère de version doit apparaître une seule fois"
 assert page.count("__MEDIAS__") == 1, "le repère des images et musiques doit apparaître une seule fois"
+# les polices citées dans les styles prennent elles aussi leur empreinte (avant d'inscrire la liste, qui garde les noms seuls)
+page = re.sub(r"police/([a-z-]+\.woff2)", lambda m: m.group(0) + "?h=" + medias["police/" + m.group(1)], page)
 page = page.replace("__BUILD__", build).replace("__MEDIAS__", liste)
 (root / "index.html").write_text(page, encoding="utf-8")
 (root / "version.json").write_text(json.dumps({"build": build}) + "\n", encoding="utf-8")

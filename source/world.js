@@ -129,7 +129,7 @@ function buildDungeon(i){const st=steps(i),n=st.length,rooms=n+1,R=Math.ceil(roo
   for(let k=0;k<rooms;k++){const[ox,oy]=cell(k);
     for(const tx of[ox+2,ox+5])if(g[oy+2][tx]===3){m.deco.push({k:"torch",x:tx,y:oy+2});m.lights.push({x:tx*T+8,y:(oy+2)*T+6,r:56,f:1,c:"255,150,70"})}
     for(const tx of[ox+3,ox+4])if(g[oy+1][tx]===2&&g[oy+2][tx]===3&&hsh(tx,oy,i+20)<.75){const v=(hsh(tx,oy,i+23)*3)|0;m.deco.push({k:"wall",x:tx,y:oy+1,v});if(LC[i][v])m.lights.push({x:tx*T+8,y:(oy+2)*T+10,r:30,c:LC[i][v]})}
-    [[ox+1,oy+3],[ox+6,oy+3],[ox+1,oy+6],[ox+6,oy+6]].forEach(([px,py])=>{if(hsh(px,py,i+31)<.55&&g[py][px]===1){const v=(hsh(px,py,i+32)*2)|0;m.actors.push({x:px,y:py,spr:propSpr(i,v),solid:1,kind:"prop"});if((i===1||i===3)&&v)m.lights.push({x:px*T+8,y:py*T+2,r:34,f:1,c:"255,150,70"})}})}
+    [[ox+1,oy+3],[ox+6,oy+3],[ox+1,oy+6],[ox+6,oy+6]].forEach(([px,py])=>{if(hsh(px,py,i+31)<.55&&g[py][px]===1){const v=(hsh(px,py,i+32)*2)|0;m.actors.push({x:px,y:py,spr:propSpr(i,v),v,solid:1,kind:"prop"});if((i===1||i===3)&&v)m.lights.push({x:px*T+8,y:py*T+2,r:34,f:1,c:"255,150,70"})}})}
   const reg=st.slice(0,-1),boss=st[n-1],left=reg.filter(s=>!S.done[s.id]).length;
   reg.forEach((s,j)=>{if(S.done[s.id])return;const[ox,oy]=cell(j+1);m.actors.push({x:ox+4,y:oy+5,spr:monSprite(s.spr,.5,s.pal),solid:1,kind:"mon",st:s,bob:1,bump:a=>fight(s,a)})});
   const fc=corr[n-1];

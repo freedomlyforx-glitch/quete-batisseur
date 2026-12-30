@@ -31,7 +31,8 @@ const verifie = (nom, cond, detail = '') => { if (cond) { ok++; console.log('  O
 const pause = (ms) => new Promise(f => setTimeout(f, ms));
 
 // ── le jeu, servi en local sous la même fin d'adresse qu'en ligne ──
-let sage = null;   // quand il est posé, il remplace sage.json (comme si la conversation avait mis le jeu à jour)
+// remplace sage.json : une partie neuve au départ, pour que l'essai ne dépende pas de l'avancée du joueur
+let sage = { refus: 0, faits: [], monstres: [], textes: {} };
 const TYPES = { '.mp3': 'audio/mpeg', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 const serveur = http.createServer(async (req, rep) => {
   const u = new URL(req.url, 'http://localhost');
@@ -159,7 +160,7 @@ await passerDialogues();
 console.log('\n2. La fiche du sage');
 await page.click('#bS');
 await page.waitForSelector('#nf');
-verifie('le sage donne l\'action du jour', await page.evaluate(() => /Ton action du jour : L'énigme de l'accroche/.test(document.getElementById('shB').innerText)));
+verifie('le sage donne l\'action du jour', await page.evaluate(() => /Ton action du jour\s: L'énigme de l'accroche/.test(document.getElementById('shB').innerText)));
 verifie('le rappel du matin est proposé, avec la case du code', /Chaque matin, entre 8\sh et 9\sh/.test(await texteNf()) && /code du jeu/.test(await texteNf()) && !!(await page.$('#nfCode')) && (await page.textContent('#nfA')) === 'Activer le rappel du matin', await texteNf());
 await page.evaluate(() => { document.getElementById('shB').scrollTop = 1e6; });
 await pause(200);
@@ -213,7 +214,7 @@ await demarrer();
 await page.waitForFunction(() => /Ton action du jour/.test(document.getElementById('wTxt').textContent) || /Ton aventure avance|Le sage du Val/.test(document.getElementById('wWho').textContent), null, { timeout: 12000 });
 let vus = '';
 for (let k = 0; k < 8; k++) { await pause(450); const t = await page.evaluate(() => (document.getElementById('win').hidden ? '' : document.getElementById('wWho').textContent + ' : ' + document.getElementById('wTxt').textContent)); if (t) vus += t + '\n'; if (/Ton action du jour/.test(t)) break; const b = await page.$('#win:not([hidden]) #wCh button'); if (b) await b.click(); }
-verifie('le jeu applique d\'abord ce que la conversation a validé, puis le sage redit l\'action du jour', /Énigme résolue : L'énigme de l'accroche/.test(vus) && /Ton action du jour : Le gobelin de la porte voisine\.\nPousse la porte de Camif Habitat/.test(vus), vus);
+verifie('le jeu applique d\'abord ce que la conversation a validé, puis le sage redit l\'action du jour', /Énigme résolue\s: L'énigme de l'accroche/.test(vus) && /Ton action du jour\s: Le gobelin de la porte voisine\.\nPousse la porte de Camif Habitat/.test(vus), vus);
 verifie('l\'adresse du jeu est remise au propre', (await page.evaluate(() => location.search)) === '');
 await capture('3-ouvert-depuis-le-rappel');
 await passerDialogues();
