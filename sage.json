@@ -1,7 +1,7 @@
 {
   "message": {
-    "id": "m11",
-    "texte": "Ouvre grand les yeux, bâtisseur : le Val s'est paré de ses plus belles couleurs, et mes paroles se lisent enfin sans effort. Mais le gobelin de la porte voisine, lui, n'a pas bougé. Un oui te rapproche du premier rendez-vous, un non te donne un refus de plus : dans les deux cas, tu gagnes. Ton action aujourd'hui : pousse la porte de Camif Habitat et demande dix minutes."
+    "id": "m12",
+    "texte": "Porte close chez Camif Habitat : le gobelin est parti fêter la fin de l'année. Tu t'es déplacé, et ce n'est ni une victoire ni un refus : tu y retournes lundi 4 janvier. En attendant, ne laisse pas refroidir ton épée. Ton action aujourd'hui : envoie le lien de ta page à trois personnes, et demande-leur à qui elle pourrait servir."
   },
   "refus": 0,
   "faits": [
@@ -58,6 +58,9 @@
     "d0s4": {
       "nom": "Le loup du cabinet",
       "action": "Parle de ton activité au cabinet de kiné."
+    },
+    "d0s1": {
+      "action": "Retourne chez Camif Habitat lundi 4 janvier et demande dix minutes."
     }
   }
 }
